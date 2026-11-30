@@ -46,7 +46,11 @@ const ICON = {
   check: svg('m5 12.5 4.5 4.5L19 7.5'),
   x: svg('M6 6l12 12M18 6 6 18'),
   plus: svg('M12 5v14M5 12h14'),
+  kb: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8"/></svg>',
 };
+
+const kbRowHtml = (inputHtml, targetId, label) =>
+  `<div class="input-row">${inputHtml}<button type="button" class="kb-trigger focusable" data-kb="${esc(targetId)}" data-kb-label="${esc(label)}" aria-label="Open TV keyboard for ${esc(label)}" title="TV Keyboard">${ICON.kb}</button></div>`;
 
 function toast(msg, ms = 3500) {
   const t = $('#toast');
@@ -171,11 +175,15 @@ const stars = r => {
   return r ? `<span class="stars" aria-label="Rated ${esc(r)} of 10">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span> ${esc(r)}` : '';
 };
 const runtimeText = r => (r && /^\d+$/.test(String(r)) ? `${r} min` : r || '');
-const metaLine = m => [stars(m.rating), m.year && esc(m.year), runtimeText(m.runtime) && esc(runtimeText(m.runtime)), (m.genres || []).slice(0, 3).map(esc).join(' · ')]
-  .filter(Boolean).map(x => `<span>${x}</span>`).join('');
+const metaLine = m => [
+  stars(m.rating),
+  m.year && `<span class="meta-pill">${esc(m.year)}</span>`,
+  runtimeText(m.runtime) && `<span class="meta-pill">${esc(runtimeText(m.runtime))}</span>`,
+  (m.genres || []).slice(0, 3).map(esc).join(' · '),
+].filter(Boolean).map(x => `<span>${x}</span>`).join('');
 const titleHref = (m, videoId) => `#/title/${m.type}/${encodeURIComponent(m.id)}${videoId ? '/' + encodeURIComponent(videoId) : ''}`;
 
-// A shelf is { title, load() → items, href }. list: 'top' (popular) or 'year' (new this year).
+// A shelf is { title, load() → items, href }. list: 'top' (popular), 'imdbRating' (top IMDb), or 'year'.
 const cinemeta = (title, type, { list = 'top', genre = '' } = {}) => ({
   title,
   load: () => getJSON(`/api/catalog?type=${type}&list=${list}&genre=${encodeURIComponent(genre)}`),
@@ -187,6 +195,8 @@ const SHELVES = {
   home: [
     cinemeta('Popular movies', 'movie'),
     cinemeta('Popular series', 'series'),
+    cinemeta('Top rated movies (IMDb)', 'movie', { list: 'imdbRating' }),
+    cinemeta('Top rated series (IMDb)', 'series', { list: 'imdbRating' }),
     cinemeta(`New movies of ${YEAR}`, 'movie', { list: 'year' }),
     cinemeta(`New series of ${YEAR}`, 'series', { list: 'year' }),
     cinemeta('Action', 'movie', { genre: 'Action' }),
@@ -196,11 +206,15 @@ const SHELVES = {
     cinemeta('Animation', 'movie', { genre: 'Animation' }),
   ],
   movie: [
-    cinemeta('Popular', 'movie'), cinemeta(`New in ${YEAR}`, 'movie', { list: 'year' }),
+    cinemeta('Popular', 'movie'),
+    cinemeta('Top rated (IMDb)', 'movie', { list: 'imdbRating' }),
+    cinemeta(`New in ${YEAR}`, 'movie', { list: 'year' }),
     ...genreShelves('movie', ['Action', 'Comedy', 'Drama', 'Thriller', 'Sci-Fi', 'Horror', 'Romance', 'Animation', 'Documentary']),
   ],
   series: [
-    cinemeta('Popular', 'series'), cinemeta(`New in ${YEAR}`, 'series', { list: 'year' }),
+    cinemeta('Popular', 'series'),
+    cinemeta('Top rated (IMDb)', 'series', { list: 'imdbRating' }),
+    cinemeta(`New in ${YEAR}`, 'series', { list: 'year' }),
     ...genreShelves('series', ['Drama', 'Crime', 'Comedy', 'Sci-Fi', 'Thriller', 'Mystery', 'Animation', 'Documentary']),
   ],
 };
@@ -211,14 +225,19 @@ function setTab(tab) {
 
 // Landscape tile (rows). `key` lets focus/hover update the hero banner.
 const heroItems = new Map();
+function rememberHeroItem(key, m) {
+  heroItems.set(key, m);
+  if (heroItems.size > 400) heroItems.delete(heroItems.keys().next().value);
+}
 function tile(m, prog) {
   const key = `${m.type}:${m.id}`;
-  heroItems.set(key, m);
+  rememberHeroItem(key, m);
   const pct = prog?.dur ? Math.min(100, (prog.pos / prog.dur) * 100) : 0;
   const img = m.background || m.poster;
+  const sub = prog?.season ? `S${prog.season} · E${prog.episode}` : [m.year, m.rating && `★ ${m.rating}`].filter(Boolean).join(' · ');
   return `<a class="tile focusable" tabindex="0" href="${titleHref(m, prog?.videoId)}" data-key="${esc(key)}">
     <div class="tile-art">${img ? lazyImg(img) : ''}</div>
-    <div class="tile-cap"><span>${esc(m.name)}</span>${prog?.season ? `<small>S${prog.season} · E${prog.episode}</small>` : ''}</div>
+    <div class="tile-cap"><span>${esc(m.name)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
     ${favMark(m)}
     ${pct ? `<div class="tile-prog"><i style="width:${pct}%"></i></div>` : ''}
   </a>`;
@@ -226,18 +245,81 @@ function tile(m, prog) {
 // Images fade in when they arrive instead of popping in.
 const lazyImg = src => `<img class="fade" src="${esc(src)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="this.remove()">`;
 const favMark = m => (library.isFav(m) ? `<span class="fav-mark" title="Favorite">${ICON.heart}</span>` : '');
+const ratingBadge = m => (m.rating ? `<span class="card-rating" aria-label="IMDb ${esc(m.rating)}">★ ${esc(m.rating)}</span>` : '');
 
 // Portrait poster (grids).
 function poster(m) {
-  heroItems.set(`${m.type}:${m.id}`, m);
-  return `<a class="poster-card focusable" tabindex="0" href="${titleHref(m)}">
-    <div class="poster-art">${m.poster ? lazyImg(m.poster) : ''}${favMark(m)}</div>
+  const key = `${m.type}:${m.id}`;
+  rememberHeroItem(key, m);
+  return `<a class="poster-card focusable" tabindex="0" href="${titleHref(m)}" data-key="${esc(key)}">
+    <div class="poster-art">${m.poster ? lazyImg(m.poster) : ''}${ratingBadge(m)}${favMark(m)}</div>
     <div class="poster-name">${esc(m.name)}</div>
-    <div class="poster-sub">${esc(m.year || '')}${m.rating ? ` · ★ ${esc(m.rating)}` : ''}</div>
+    <div class="poster-sub">${esc(m.year || '')}</div>
   </a>`;
 }
 const skeletonRow = n => Array.from({ length: n }, () => '<div class="tile skeleton"></div>').join('');
 const skeletonGrid = n => `<div class="grid">${Array.from({ length: n }, () => '<div class="poster-art skeleton"></div>').join('')}</div>`;
+
+// ---- shared sorting helpers (Browse, Search, My List)
+const parseYear = y => {
+  const m = String(y || '').match(/\d{4}/);
+  return m ? Number(m[0]) : 0;
+};
+const SORT_LABELS = {
+  default: 'Popular',
+  added: 'Recently added',
+  'rating-desc': 'IMDb ★',
+  'year-desc': 'Year ↓',
+  'year-asc': 'Year ↑',
+  'name-asc': 'A–Z',
+  'name-desc': 'Z–A',
+};
+function sortItems(items, mode, defaultOrderMap) {
+  const list = [...items];
+  const cmpName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+  if (mode === 'added') return list.sort((a, b) => (b.added || 0) - (a.added || 0));
+  if (mode === 'rating-desc') return list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || cmpName(a, b));
+  if (mode === 'year-desc') return list.sort((a, b) => (parseYear(b.year) || 0) - (parseYear(a.year) || 0) || cmpName(a, b));
+  if (mode === 'year-asc') return list.sort((a, b) => (parseYear(a.year) || 9999) - (parseYear(b.year) || 9999) || cmpName(a, b));
+  if (mode === 'name-asc') return list.sort(cmpName);
+  if (mode === 'name-desc') return list.sort((a, b) => cmpName(b, a));
+  if (defaultOrderMap) return list.sort((a, b) => (defaultOrderMap.get(`${a.type}:${a.id}`) ?? 0) - (defaultOrderMap.get(`${b.type}:${b.id}`) ?? 0));
+  return list;
+}
+function sortBarHtml(modes, active, label = 'Sort') {
+  return `<div class="sort-bar" role="group" aria-label="${esc(label)}">
+    <span class="sort-label">${esc(label)}:</span>
+    ${modes.map(m => `<button type="button" class="sort-chip focusable ${m === active ? 'active' : ''}" data-sort="${m}" aria-pressed="${m === active}">${esc(SORT_LABELS[m] || m)}</button>`).join('')}
+  </div>`;
+}
+const REDUCED_MOTION = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function reorderDomNodes(container, orderedKeys, modeLabel) {
+  if (!container) return;
+  const byKey = new Map();
+  for (const el of container.children) {
+    if (el.dataset?.key) byKey.set(el.dataset.key, el);
+  }
+  const orderedNodes = orderedKeys.map(k => byKey.get(k)).filter(Boolean);
+  if (!orderedNodes.length) return;
+  const move = Object.hasOwn(Element.prototype, 'moveBefore')
+    ? n => container.moveBefore(n, null)
+    : n => container.append(n);
+  const apply = () => { for (const n of orderedNodes) move(n); };
+  const canAnimate = !REDUCED_MOTION() && orderedNodes.length <= 240;
+  if (canAnimate && container.startViewTransition) {
+    container.classList.add('vt-active');
+    const vt = container.startViewTransition(apply);
+    vt.finished.finally(() => container.classList.remove('vt-active'));
+  } else if (canAnimate && document.startViewTransition) {
+    container.classList.add('vt-active');
+    const vt = document.startViewTransition(apply);
+    vt.finished.finally(() => container.classList.remove('vt-active'));
+  } else {
+    apply();
+  }
+  const status = $('#sortStatus');
+  if (status && modeLabel) status.textContent = `Sorted by ${modeLabel}, ${orderedNodes.length} items`;
+}
 
 // ---- hero banner (crossfades between two layers)
 let heroLayer = 0, heroTimer, heroKey;
@@ -254,6 +336,7 @@ function setHero(m, immediate) {
     const next = layers[heroLayer], prev = layers[heroLayer ^ 1];
     const src = m.background || m.poster || '';
     const show = () => { next.classList.add('on'); prev.classList.remove('on'); };
+    next.fetchPriority = 'high';
     if (src) { next.onload = show; next.onerror = show; next.src = src; } else { next.removeAttribute('src'); show(); }
     const info = hero.querySelector('.hero-info');
     info.classList.remove('in');
@@ -328,7 +411,8 @@ async function shelves(tab) {
       if (!items.length) return row.closest('.shelf').remove();
       row.innerHTML = items.map(m => tile(m)).join('') + seeAllTile(list[i].href, list[i].title);
       if (!heroSet) { heroSet = true; setHero(items[0], true); }
-      restoreIn(row.closest('.shelf'), memo);
+      if (memo) restoreIn(row.closest('.shelf'), memo);
+      else if (i === 0 && document.activeElement === document.body) row.querySelector('.tile')?.focus({ preventScroll: true });
     } catch {
       if (row.isConnected) row.closest('.shelf').remove();
     }
@@ -345,20 +429,64 @@ async function shelves(tab) {
 }
 
 // ---- grid page ("See all")
+const GRID_SORT_MODES = ['default', 'rating-desc', 'year-desc', 'year-asc', 'name-asc', 'name-desc'];
 async function browse(type, list, genre) {
   setTab(type);
-  const title = list === 'year' ? `New ${type === 'movie' ? 'movies' : 'series'} of ${genre || YEAR}` : `${genre || 'Popular'} ${type === 'movie' ? 'movies' : 'series'}`;
+  const labelMap = { year: `New ${type === 'movie' ? 'movies' : 'series'} of ${genre || YEAR}`, imdbRating: `Top rated ${genre ? genre + ' ' : ''}${type === 'movie' ? 'movies' : 'series'} (IMDb)` };
+  const title = labelMap[list] || `${genre || 'Popular'} ${type === 'movie' ? 'movies' : 'series'}`;
   const memo = navMemory.get(hashKey());
   if (memo) memo.focused = false;
-  setPage('browse', `<div class="page"><h1 class="page-title">${esc(title)}</h1><div id="grid">${skeletonGrid(18)}</div></div>`);
+  let sort = GRID_SORT_MODES.includes(store.get('gridSort', 'default')) ? store.get('gridSort', 'default') : 'default';
+  setPage('browse', `<div class="page">
+    <div class="page-head"><h1 class="page-title">${esc(title)}</h1>${sortBarHtml(GRID_SORT_MODES, sort)}</div>
+    <p id="sortStatus" role="status" class="visually-hidden"></p>
+    <div id="grid">${skeletonGrid(18)}</div></div>`);
   let items = [];
+  const defaultOrder = new Map();
+
+  const wireSort = () => {
+    view.querySelectorAll('.sort-chip').forEach(btn => btn.onclick = () => {
+      sort = btn.dataset.sort;
+      store.set('gridSort', sort);
+      view.querySelectorAll('.sort-chip').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on);
+      });
+      const gridEl = $('#grid .grid');
+      if (gridEl) {
+        const sorted = sortItems(items, sort, defaultOrder);
+        reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`), SORT_LABELS[sort]);
+      }
+      btn.focus();
+    });
+  };
+  wireSort();
+
   const load = async () => {
     const more = await cachedJSON(`/api/catalog?type=${type}&list=${list}&genre=${encodeURIComponent(genre)}&skip=${items.length}`);
-    items = items.concat(more.filter(m => !items.some(i => i.id === m.id)));
-    $('#grid').innerHTML = `<div class="grid">${items.map(poster).join('')}</div>
-      ${more.length ? '<button class="pill more focusable" id="moreBtn">Load more</button>' : ''}`;
+    const fresh = more.filter(m => !items.some(i => i.id === m.id));
+    fresh.forEach(m => defaultOrder.set(`${m.type}:${m.id}`, defaultOrder.size));
+    items = items.concat(fresh);
+    const gridWrap = $('#grid');
+    if (!gridWrap) return 0;
+    let gridEl = gridWrap.querySelector('.grid');
+    if (!gridEl) {
+      const sorted = sortItems(items, sort, defaultOrder);
+      gridWrap.innerHTML = `<div class="grid">${sorted.map(poster).join('')}</div>
+        ${more.length ? '<button class="pill more focusable" id="moreBtn">Load more</button>' : ''}`;
+    } else {
+      const sorted = sortItems(items, sort, defaultOrder);
+      const existing = new Set([...gridEl.children].map(c => c.dataset.key));
+      const frag = document.createRange().createContextualFragment(fresh.filter(m => !existing.has(`${m.type}:${m.id}`)).map(poster).join(''));
+      gridEl.append(frag);
+      reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`));
+      let btn = $('#moreBtn');
+      if (more.length && !btn) gridWrap.insertAdjacentHTML('beforeend', '<button class="pill more focusable" id="moreBtn">Load more</button>');
+      else if (!more.length && btn) btn.remove();
+    }
     const btn = $('#moreBtn');
-    if (btn) btn.onclick = () => { const n = items.length; load().then(() => $('#grid .grid').children[n]?.focus()); };
+    if (btn) btn.onclick = () => { const firstNew = fresh[0]; load().then(() => (firstNew && gridWrap.querySelector(`[data-key="${CSS.escape(`${firstNew.type}:${firstNew.id}`)}"]`) || gridWrap.querySelector('.poster-card'))?.focus()); };
     return more.length;
   };
   try {
@@ -376,17 +504,40 @@ async function search(q) {
   const token = ++searchToken;
   const input = $('#searchInput');
   if (document.activeElement !== input) input.value = q; // don't fight the user's typing
+  updateSearchClear();
   const memo = navMemory.get(hashKey());
   if (memo) memo.focused = false;
+  let sort = GRID_SORT_MODES.includes(store.get('gridSort', 'default')) ? store.get('gridSort', 'default') : 'default';
   // While typing, the previous results stay up until the new ones arrive.
-  if (view.dataset.page !== 'search') setPage('search', `<div class="page"><h1 class="page-title">“${esc(q)}”</h1>${skeletonGrid(12)}</div>`);
+  if (view.dataset.page !== 'search') setPage('search', `<div class="page"><div class="page-head"><h1 class="page-title">“${esc(q)}”</h1></div>${skeletonGrid(12)}</div>`);
   try {
     const [movies, series] = await Promise.all(['movie', 'series'].map(t => cachedJSON(`/api/catalog?type=${t}&q=${encodeURIComponent(q)}`)));
     if (token !== searchToken || view.dataset.page !== 'search') return;
-    $('.page').innerHTML = `<h1 class="page-title">“${esc(q)}”</h1>
-      <h2>Movies</h2>${movies.length ? `<div class="grid">${movies.map(poster).join('')}</div>` : '<div class="empty">No movies found</div>'}
-      <h2>Series</h2>${series.length ? `<div class="grid">${series.map(poster).join('')}</div>` : '<div class="empty">No series found</div>'}`;
-    if (focusResults) { focusResults = false; $('.page .poster-card')?.focus(); }
+    const movieOrder = new Map(movies.map((m, i) => [`${m.type}:${m.id}`, i]));
+    const seriesOrder = new Map(series.map((m, i) => [`${m.type}:${m.id}`, i]));
+    const sortedMovies = sortItems(movies, sort, movieOrder);
+    const sortedSeries = sortItems(series, sort, seriesOrder);
+    $('.page').innerHTML = `
+      <div class="page-head">
+        <h1 class="page-title">“${esc(q)}”</h1>
+        ${(movies.length || series.length) ? sortBarHtml(GRID_SORT_MODES, sort) : ''}
+      </div>
+      <p id="sortStatus" role="status" class="visually-hidden"></p>
+      <h2>Movies</h2>${sortedMovies.length ? `<div class="grid" id="searchMovies">${sortedMovies.map(poster).join('')}</div>` : '<div class="empty">No movies found</div>'}
+      <h2>Series</h2>${sortedSeries.length ? `<div class="grid" id="searchSeries">${sortedSeries.map(poster).join('')}</div>` : '<div class="empty">No series found</div>'}`;
+    $('.page').querySelectorAll('.sort-chip').forEach(btn => btn.onclick = () => {
+      sort = btn.dataset.sort;
+      store.set('gridSort', sort);
+      $('.page').querySelectorAll('.sort-chip').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on);
+      });
+      if ($('#searchMovies')) reorderDomNodes($('#searchMovies'), sortItems(movies, sort, movieOrder).map(m => `${m.type}:${m.id}`), SORT_LABELS[sort]);
+      if ($('#searchSeries')) reorderDomNodes($('#searchSeries'), sortItems(series, sort, seriesOrder).map(m => `${m.type}:${m.id}`));
+      btn.focus();
+    });
+    if (focusResults) { focusResults = false; ($('.page .poster-card') || $('.page .sort-chip'))?.focus(); }
     else if (memo) { scrollTo(0, memo.y); restoreIn(view, memo); }
   } catch (e) {
     if (token === searchToken && view.dataset.page === 'search') $('.page').innerHTML = `<div class="error">Search failed: ${esc(e.message)}</div>`;
@@ -394,12 +545,7 @@ async function search(q) {
 }
 
 // ---- My List: Favorites + the user's watchlists
-const LIB_SORTS = {
-  added: ['Recently added', (a, b) => (b.added || 0) - (a.added || 0)],
-  name: ['Title A–Z', (a, b) => String(a.name).localeCompare(String(b.name))],
-  year: ['Newest first', (a, b) => (parseInt(b.year) || 0) - (parseInt(a.year) || 0)],
-  rating: ['Top rated', (a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0)],
-};
+const LIB_SORT_MODES = ['added', 'rating-desc', 'year-desc', 'year-asc', 'name-asc', 'name-desc'];
 
 function libraryPage(id) {
   setTab('library');
@@ -411,6 +557,7 @@ function libraryPage(id) {
     <h1 class="page-title">My List</h1>
     <div class="chips lib-tabs" id="libTabs" role="tablist"></div>
     <div class="lib-bar" id="libBar"></div>
+    <p id="sortStatus" role="status" class="visually-hidden"></p>
     <div id="libGrid"></div></div>`);
 
   const show = list => {
@@ -420,18 +567,19 @@ function libraryPage(id) {
     render();
   };
   const render = (focus) => {
-    const sort = LIB_SORTS[store.get('libSort', 'added')] ? store.get('libSort', 'added') : 'added';
+    let sort = store.get('libSort', 'added');
+    if (!LIB_SORT_MODES.includes(sort)) sort = 'added';
     $('#libTabs').innerHTML = library.lists().map(l => `<button class="chip focusable ${l.id === cur.id ? 'active' : ''}" role="tab" aria-selected="${l.id === cur.id}" data-list="${esc(l.id)}">
         ${l.id === 'fav' ? ICON.heart : ''}${esc(l.name)}<span class="n">${l.items.length}</span></button>`).join('')
       + `<button class="chip focusable add" id="libNew">${ICON.plus}New list</button>`;
     $('#libBar').innerHTML = `
-      <select id="libSort" class="focusable" aria-label="Sort">${Object.entries(LIB_SORTS).map(([k, [label]]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${label}</option>`).join('')}</select>
+      ${cur.items.length ? sortBarHtml(LIB_SORT_MODES, sort) : ''}
       <span class="spacer"></span>
       ${cur.items.length ? `<button class="pill focusable ${editing ? 'primary' : ''}" id="libEdit">${editing ? 'Done' : 'Remove titles'}</button>` : ''}
       ${cur.id !== 'fav' ? '<button class="pill focusable" id="libRename">Rename</button><button class="pill focusable danger" id="libDelete">Delete list</button>' : ''}`;
-    const items = [...cur.items].sort(LIB_SORTS[sort][1]);
+    const items = sortItems(cur.items, sort);
     $('#libGrid').innerHTML = items.length
-      ? `<div class="grid ${editing ? 'editing' : ''}">${items.map(m => (editing ? removable(m) : poster(m))).join('')}</div>`
+      ? `<div class="grid ${editing ? 'editing' : ''}" id="libCards">${items.map(m => (editing ? removable(m) : poster(m))).join('')}</div>`
       : `<div class="lib-empty">${cur.id === 'fav' ? ICON.heart : ICON.bookmark}
           <h2>${cur.id === 'fav' ? 'No favorites yet' : `“${esc(cur.name)}” is empty`}</h2>
           <p>${cur.id === 'fav' ? 'Open any movie or series and press <b>Favorite</b> to keep it here.' : 'Open any movie or series and press <b>Add to list</b>.'}</p>
@@ -442,7 +590,17 @@ function libraryPage(id) {
       const name = await ask({ title: 'New list', value: '', ok: 'Create', placeholder: 'e.g. Weekend movies' });
       if (name) { show(library.create(name)); $(`#libTabs [data-list="${CSS.escape(cur.id)}"]`)?.focus(); } else $('#libNew')?.focus();
     };
-    $('#libSort').onchange = e => { store.set('libSort', e.target.value); render('#libSort'); };
+    $('#libBar').querySelectorAll('.sort-chip').forEach(btn => btn.onclick = () => {
+      sort = btn.dataset.sort;
+      store.set('libSort', sort);
+      $('#libBar').querySelectorAll('.sort-chip').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on);
+      });
+      reorderDomNodes($('#libCards'), sortItems(cur.items, sort).map(m => `${m.type}:${m.id}`), SORT_LABELS[sort]);
+      btn.focus();
+    });
     if ($('#libEdit')) $('#libEdit').onclick = () => { editing = !editing; render('#libEdit'); };
     if ($('#libRename')) $('#libRename').onclick = async () => {
       const name = await ask({ title: 'Rename list', value: cur.name, ok: 'Save' });
@@ -484,14 +642,15 @@ function ask({ title, text = '', value, ok = 'OK', danger = false, placeholder =
   const d = $('#ask');
   const withInput = value !== undefined;
   d.innerHTML = `<form id="askForm">
-    <h2 style="margin-top:0">${esc(title)}</h2>
+    <h1 id="askTitle" style="margin-top:0;font-size:1.3rem">${esc(title)}</h1>
     ${text ? `<p class="muted">${esc(text)}</p>` : ''}
-    ${withInput ? `<input id="askInput" class="focusable" maxlength="40" autocomplete="off" value="${esc(value)}" placeholder="${esc(placeholder)}">` : ''}
+    ${withInput ? kbRowHtml(`<input id="askInput" class="focusable" maxlength="120" autocomplete="off" value="${esc(value)}" placeholder="${esc(placeholder)}">`, 'askInput', title) : ''}
     <div class="actions"><button type="button" class="pill focusable" id="askCancel">Cancel</button>
       <button class="pill primary focusable ${danger ? 'danger' : ''}" id="askOk">${esc(ok)}</button></div></form>`;
   return new Promise(resolve => {
     let result = null;
     d.onclose = () => { d.onclose = null; resolve(result); };
+    bindKbTriggers(d);
     $('#askCancel').onclick = () => d.close();
     $('#askForm').onsubmit = e => {
       e.preventDefault();
@@ -513,16 +672,17 @@ function openListPicker(meta, onChange) {
   d.onclose = () => { d.onclose = null; $('#listBtn')?.focus(); };
   const render = focusId => {
     const lists = library.lists().filter(l => l.id !== 'fav');
-    d.innerHTML = `<h2 style="margin-top:0">Add to list</h2>
+    d.innerHTML = `<h1 id="askTitle" style="margin-top:0;font-size:1.3rem">Add to list</h1>
       <p class="muted" style="margin-top:-.4rem">${esc(meta.name)}</p>
       <div class="pick">${lists.map(l => {
         const on = library.has(l.id, meta);
         return `<button class="opt focusable ${on ? 'active' : ''}" data-list="${esc(l.id)}" role="checkbox" aria-checked="${on}">
           <span class="box">${on ? ICON.check : ''}</span><span class="t">${esc(l.name)}</span><span class="p">${l.items.length}</span></button>`;
       }).join('')}</div>
-      <form class="pick-new" id="pickNew"><input id="pickName" class="focusable" maxlength="40" autocomplete="off" placeholder="New list name">
+      <form class="pick-new" id="pickNew">${kbRowHtml('<input id="pickName" class="focusable" maxlength="40" autocomplete="off" placeholder="New list name">', 'pickName', 'New list name')}
         <button class="pill focusable">${ICON.plus}Create</button></form>
       <div class="actions"><button class="pill primary focusable" id="pickDone">Done</button></div>`;
+    bindKbTriggers(d);
     d.querySelectorAll('[data-list]').forEach(b => b.onclick = () => {
       const on = library.toggle(b.dataset.list, meta);
       toast(`${on ? 'Added to' : 'Removed from'} ${library.get(b.dataset.list).name}`, 1800);
@@ -1198,19 +1358,20 @@ const player = (() => {
   // Returns true when the key was consumed.
   function handleKey(e, isBack) {
     if (!st) return false;
-    const k = e.key;
+    const k = e.key, code = e.keyCode;
     wake();
     if (isBack) { if (!panel.hidden) closePanel(); else close(); return true; }
     if (!panel.hidden) return false; // let spatial nav move inside the panel
     const focused = document.activeElement;
     const hidden = root.classList.contains('idle');
-    if (k === 'MediaPlayPause' || k === ' ' && focused?.tagName !== 'BUTTON') { togglePlay(); return true; }
-    if (k === 'MediaPlay') { video.play(); return true; }
-    if (k === 'MediaPause') { video.pause(); return true; }
-    if (k === 'MediaFastForward' || (k === 'ArrowRight' && (hidden || focused === seekBar))) { seekTo(now() + (e.shiftKey ? 60 : 10)); return true; }
-    if (k === 'MediaRewind' || (k === 'ArrowLeft' && (hidden || focused === seekBar))) { seekTo(now() - (e.shiftKey ? 60 : 10)); return true; }
+    if (k === 'MediaPlayPause' || (k === ' ' && focused?.tagName !== 'BUTTON')) { togglePlay(); return true; }
+    if (k === 'MediaPlay' || code === 415) { video.play(); return true; }
+    if (k === 'MediaPause' || code === 19) { video.pause(); return true; }
+    if (k === 'MediaStop' || code === 413) { close(); return true; }
+    if (k === 'MediaFastForward' || code === 417 || (k === 'ArrowRight' && (hidden || focused === seekBar))) { seekTo(now() + (e.shiftKey ? 60 : 10)); return true; }
+    if (k === 'MediaRewind' || code === 412 || (k === 'ArrowLeft' && (hidden || focused === seekBar))) { seekTo(now() - (e.shiftKey ? 60 : 10)); return true; }
     if (hidden && (k === 'ArrowUp' || k === 'ArrowDown')) { $('#pPlay').focus(); return true; }
-    if (hidden && k === 'Enter') { togglePlay(); return true; }
+    if (hidden && (k === 'Enter' || code === 23)) { togglePlay(); return true; }
     if (k === 'f') { $('#pFull').onclick(); return true; }
     if (k === 's' || k === 'c') { $('#pSubs').onclick(); return true; }
     return false;
@@ -1219,25 +1380,125 @@ const player = (() => {
   return { open, close, handleKey, isOpen: () => !!st, panel, root };
 })();
 
+// ---------------------------------------------------------------- TV on-screen keyboard
+const TV_KB_LAYOUTS = {
+  lower: [
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+    ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+    ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '-'],
+    ['⇧', 'z', 'x', 'c', 'v', 'b', 'n', 'm', '.', '⌫'],
+  ],
+  upper: [
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', '_'],
+    ['⇧', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', '/', '⌫'],
+  ],
+  sym: [
+    ['http://', 'https://', ':7070', '.com', '.json'],
+    [':', '/', '.', '-', '_', '?', '=', '&', '@', '#'],
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+    ['+', '*', '~', '(', ')', '[', ']', ',', ';', '⌫'],
+  ],
+  fa: [
+    ['ض', 'ص', 'ث', 'ق', 'ف', 'غ', 'ع', 'ه', 'خ', 'ح', 'ج'],
+    ['ش', 'س', 'ی', 'ب', 'ل', 'ا', 'ت', 'ن', 'م', 'ک', 'گ'],
+    ['ظ', 'ط', 'ز', 'ر', 'ذ', 'د', 'پ', 'و', 'چ', 'ژ', '⌫'],
+  ],
+};
+
+function openTvKeyboard(input, { label = 'Type text', onDone } = {}) {
+  const d = $('#tvkb');
+  if (!input) return;
+  let val = input.value || '';
+  let mode = 'lower';
+  let confirmed = false;
+  const prevFocus = document.activeElement;
+
+  const syncInput = () => {
+    input.value = val;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  const render = focusSelector => {
+    const rows = TV_KB_LAYOUTS[mode];
+    d.innerHTML = `
+      <div class="tvkb-head">
+        <h1 id="tvkbTitle" style="font-size:1.1rem;margin:0">${esc(label)}</h1>
+        <div class="sort-bar">
+          <button type="button" class="sort-chip focusable ${mode === 'lower' || mode === 'upper' ? 'active' : ''}" data-mode="lower">EN</button>
+          <button type="button" class="sort-chip focusable ${mode === 'sym' ? 'active' : ''}" data-mode="sym">123 / URL</button>
+          <button type="button" class="sort-chip focusable ${mode === 'fa' ? 'active' : ''}" data-mode="fa">فارسی</button>
+        </div>
+      </div>
+      <div class="tvkb-preview" dir="auto">${val ? `${esc(val)}<span class="cursor"></span>` : `<span class="placeholder">${esc(input.placeholder || 'Empty')}</span><span class="cursor"></span>`}</div>
+      <div class="tvkb-rows">
+        ${rows.map(r => `<div class="tvkb-row">${r.map(k => `<button type="button" class="tvkb-key focusable ${k === '⇧' && mode === 'upper' ? 'active' : ''}" data-k="${esc(k)}">${esc(k)}</button>`).join('')}</div>`).join('')}
+        <div class="tvkb-row">
+          <button type="button" class="tvkb-key wide focusable" data-act="clear">Clear</button>
+          <button type="button" class="tvkb-key space focusable" data-act="space">Space</button>
+          <button type="button" class="tvkb-key wide focusable" data-act="cancel">Cancel</button>
+          <button type="button" class="tvkb-key wide active focusable" data-act="done">Done</button>
+        </div>
+      </div>`;
+
+    d.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; render(`[data-mode="${mode}"]`); });
+    d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === '⇧') { mode = mode === 'upper' ? 'lower' : 'upper'; return render('[data-k="⇧"]'); }
+      if (k === '⌫') val = val.slice(0, -1);
+      else val += k;
+      syncInput();
+      render(`[data-k="${CSS.escape(k)}"]`);
+    });
+    d.querySelector('[data-act="clear"]').onclick = () => { val = ''; syncInput(); render('[data-act="clear"]'); };
+    d.querySelector('[data-act="space"]').onclick = () => { val += ' '; syncInput(); render('[data-act="space"]'); };
+    d.querySelector('[data-act="cancel"]').onclick = () => d.close();
+    d.querySelector('[data-act="done"]').onclick = () => {
+      confirmed = true;
+      syncInput();
+      d.close();
+      if (onDone) onDone(val);
+    };
+    (focusSelector ? d.querySelector(focusSelector) : d.querySelector('.tvkb-rows .tvkb-key'))?.focus();
+  };
+
+  d.onclose = () => {
+    d.onclose = null;
+    if (!confirmed || !onDone) (input.isConnected ? input : prevFocus)?.focus?.();
+  };
+  d.showModal();
+  render();
+}
+
+function bindKbTriggers(scope) {
+  scope.querySelectorAll('[data-kb]').forEach(btn => {
+    btn.onclick = () => {
+      const target = scope.querySelector('#' + CSS.escape(btn.dataset.kb)) || document.getElementById(btn.dataset.kb);
+      if (target) openTvKeyboard(target, { label: btn.dataset.kbLabel || 'Type text' });
+    };
+  });
+}
+
 // ---------------------------------------------------------------- settings
-async function openSettings() {
+async function openSettings(opts = {}) {
   const d = $('#settings');
   const langOpts = [['fa', 'Farsi only'], ['fa,en', 'Farsi + English'], ['en', 'English only'], ['fa,en,ar,tr', 'Farsi, English, Arabic, Turkish']];
   const qualityOpts = [['1080p', '1080p (recommended)'], ['4K', '4K when available'], ['720p', '720p (slow connections)']];
   const desktop = window.CineMoyDesktop ? await window.CineMoyDesktop.info().catch(() => null) : null;
   d.innerHTML = `
-    <h2 style="margin-top:0">Settings</h2>
+    <h1 id="settingsTitle" style="margin-top:0;font-size:1.35rem">Settings</h1>
     <label for="sQuality">Quality for the Play button</label>
     <select id="sQuality" class="focusable">${qualityOpts.map(([v, l]) => `<option value="${v}" ${v === settings.quality ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div class="hint">Play picks a well-seeded source in this quality that plays on this device. You can still choose any source from the list.</div>
 
     <label for="sTorrentio">Torrentio addon URL</label>
-    <input id="sTorrentio" class="focusable" placeholder="${esc(serverConfig.defaults.torrentio || 'https://torrentio.strem.fun')}" value="${esc(settings.torrentio)}">
+    ${kbRowHtml(`<input id="sTorrentio" class="focusable" placeholder="${esc(serverConfig.defaults.torrentio || 'https://torrentio.strem.fun')}" value="${esc(settings.torrentio)}">`, 'sTorrentio', 'Torrentio addon URL')}
     <div class="hint">Leave empty for the default. To filter qualities or use Real-Debrid / AllDebrid / Premiumize, open
       <a href="https://torrentio.strem.fun/configure" target="_blank" rel="noopener">torrentio.strem.fun/configure</a>, then copy the install link (stremio://… or https://…/manifest.json) here.</div>
 
     <label for="sSubdl">SubDL API key</label>
-    <input id="sSubdl" class="focusable" value="${esc(settings.subdlKey)}" placeholder="Optional, but strongly recommended for Farsi">
+    ${kbRowHtml(`<input id="sSubdl" class="focusable" value="${esc(settings.subdlKey)}" placeholder="Optional, but strongly recommended for Farsi">`, 'sSubdl', 'SubDL API key')}
     <div class="hint">Free at <a href="https://subdl.com/panel/api" target="_blank" rel="noopener">subdl.com/panel/api</a>. SubDL has the largest collection of Farsi subtitles (it hosts the old Subscene archive). OpenSubtitles is always searched without a key.</div>
 
     <label for="sLangs">Subtitle languages</label>
@@ -1246,7 +1507,7 @@ async function openSettings() {
     <label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" id="sAuto" class="focusable" style="width:auto" ${settings.autoSub ? 'checked' : ''}> Automatically turn on the best Farsi subtitle</label>
 
     <label for="sAddons">Extra Stremio subtitle addons</label>
-    <input id="sAddons" class="focusable" value="${esc(settings.subAddons)}" placeholder="https://example-addon/manifest.json, …">
+    ${kbRowHtml(`<input id="sAddons" class="focusable" value="${esc(settings.subAddons)}" placeholder="https://example-addon/manifest.json, …">`, 'sAddons', 'Extra subtitle addons')}
     <div class="hint">Comma-separated. Any Stremio subtitles addon works here.</div>
 
     ${desktop ? `
@@ -1255,7 +1516,7 @@ async function openSettings() {
       ${desktop.lanSharing && desktop.addresses.length ? `<br>Open on your TV: <b>${desktop.addresses.map(esc).join('</b> or <b>')}</b>` : ''}</div>` : ''}
 
     <label for="sApi">Server address (advanced)</label>
-    <input id="sApi" class="focusable" value="${esc(settings.apiBase)}" placeholder="Same as this page">
+    ${kbRowHtml(`<input id="sApi" class="focusable" value="${esc(settings.apiBase)}" placeholder="Same as this page">`, 'sApi', 'Server address')}
     <div class="hint">Only needed when this UI is installed as a separate TV app. Example: http://192.168.1.20:7070.
       Server ffmpeg: <b>${serverConfig.ffmpeg ? 'found ✓' : 'not installed'}</b>.</div>
 
@@ -1263,8 +1524,9 @@ async function openSettings() {
       ${updatePlatform() ? '<button class="pill focusable" id="sUpdate">Check for updates</button>' : ''}</div>
 
     <div class="actions"><button class="pill focusable" id="sCancel">Cancel</button><button class="pill primary focusable" id="sSave">Save</button></div>`;
+  bindKbTriggers(d);
   d.showModal();
-  $('#sQuality').focus();
+  $(opts.focusApi ? '#sApi' : '#sQuality').focus();
   $('#sCancel').onclick = () => d.close();
   if ($('#sUpdate')) $('#sUpdate').onclick = () => { d.close(); checkForUpdate(true); };
   $('#sSave').onclick = async () => {
@@ -1367,14 +1629,15 @@ function showUpdate(rel, latest, asset) {
     window.CineMoyAndroid.installUpdate(asset.browser_download_url);
   };
 }
-$('#settingsBtn').onclick = openSettings;
+$('#settingsBtn').onclick = () => openSettings();
 
 // ---------------------------------------------------------------- spatial navigation (TV remotes)
-const openDialog = () => document.querySelector('dialog[open]');
+const openDialog = () => document.activeElement?.closest?.('dialog[open]') || [...document.querySelectorAll('dialog[open]')].pop() || null;
 const FOCUSABLE = '.focusable, button, input, select, a[href]';
+const isVisibleEl = el => (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
 function candidates(scope) {
   // tabindex="-1" (logo, "See all" headings) is mouse-only; the row's own "See all" tile covers remotes.
-  return [...scope.querySelectorAll(FOCUSABLE)].filter(el => !el.disabled && el.getAttribute('tabindex') !== '-1' && !el.closest('[hidden]') && el.getClientRects().length);
+  return [...scope.querySelectorAll(FOCUSABLE)].filter(el => !el.disabled && el.getAttribute('tabindex') !== '-1' && !el.closest('[hidden]') && isVisibleEl(el));
 }
 // Held arrow keys: jump instead of animating, so the view keeps up with the focus.
 const INSTANT = (() => { try { document.createElement('div').scrollTo({ top: 0, behavior: 'instant' }); return 'instant'; } catch { return 'auto'; } })();
@@ -1388,18 +1651,43 @@ function moveFocus(dir, fast) {
   const cur = document.activeElement;
   if (!list.includes(cur)) { list[0]?.focus(); return; }
   const a = cur.getBoundingClientRect();
-  let best = null, bestScore = Infinity;
+  const aCx = (a.left + a.right) / 2, aCy = (a.top + a.bottom) / 2;
+  let bestAligned = null, bestAlignedScore = Infinity;
+  let bestFallback = null, bestFallbackScore = Infinity;
   for (const el of list) {
     if (el === cur) continue;
     const b = el.getBoundingClientRect();
-    let gap, cross;
-    if (dir === 'left') { if (b.right > a.left + 4) continue; gap = a.left - b.right; cross = Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom)) ? Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) : 0; }
-    else if (dir === 'right') { if (b.left < a.right - 4) continue; gap = b.left - a.right; cross = Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom)) ? Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) : 0; }
-    else if (dir === 'up') { if (b.bottom > a.top + 4) continue; gap = a.top - b.bottom; cross = Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2); }
-    else { if (b.top < a.bottom - 4) continue; gap = b.top - a.bottom; cross = Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2); }
-    const score = gap + cross * 2;
-    if (score < bestScore) { bestScore = score; best = el; }
+    let gap, overlap, crossOffset;
+    if (dir === 'left') {
+      if (b.right > a.left + 4) continue;
+      gap = Math.max(0, a.left - b.right);
+      overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      crossOffset = Math.abs(aCy - (b.top + b.bottom) / 2);
+    } else if (dir === 'right') {
+      if (b.left < a.right - 4) continue;
+      gap = Math.max(0, b.left - a.right);
+      overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      crossOffset = Math.abs(aCy - (b.top + b.bottom) / 2);
+    } else if (dir === 'up') {
+      if (b.bottom > a.top + 4) continue;
+      gap = Math.max(0, a.top - b.bottom);
+      overlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      crossOffset = Math.abs(aCx - (b.left + b.right) / 2);
+    } else {
+      if (b.top < a.bottom - 4) continue;
+      gap = Math.max(0, b.top - a.bottom);
+      overlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      crossOffset = Math.abs(aCx - (b.left + b.right) / 2);
+    }
+    if (overlap > 0) {
+      const score = gap + crossOffset * 0.5;
+      if (score < bestAlignedScore) { bestAlignedScore = score; bestAligned = el; }
+    } else {
+      const score = gap + crossOffset * 2;
+      if (score < bestFallbackScore) { bestFallbackScore = score; bestFallback = el; }
+    }
   }
+  const best = bestAligned || bestFallback;
   if (best) {
     best.focus({ preventScroll: true });
     const vertical = dir === 'up' || dir === 'down';
@@ -1421,23 +1709,61 @@ function moveFocus(dir, fast) {
 
 const isTyping = () => {
   const el = document.activeElement;
-  return el && (el.tagName === 'INPUT' && !['checkbox', 'file'].includes(el.type) || el.tagName === 'TEXTAREA');
+  return el && (el.tagName === 'INPUT' && !['checkbox', 'file', 'button', 'submit', 'reset'].includes(el.type) || el.tagName === 'TEXTAREA');
 };
+function canEscapeInput(el, dir) {
+  if (dir === 'up' || dir === 'down') return true;
+  const v = el.value || '';
+  if (!v.length) return true;
+  try {
+    const s = el.selectionStart, end = el.selectionEnd;
+    if (s == null || end == null) return true;
+    return dir === 'left' ? (s === 0 && end === 0) : (s === v.length && end === v.length);
+  } catch {
+    return true;
+  }
+}
+function exitTvApp() {
+  try { window.webOSSystem?.platformBack?.(); return; } catch {}
+  try { window.PalmSystem?.platformBack?.(); return; } catch {}
+  try { window.tizen?.application?.getCurrentApplication?.()?.exit?.(); } catch {}
+}
 
 document.addEventListener('keydown', e => {
   const k = e.key, code = e.keyCode;
-  const isBack = k === 'Escape' || k === 'GoBack' || k === 'BrowserBack' || code === 461 || code === 10009 || (k === 'Backspace' && !isTyping());
+  const active = document.activeElement;
+  const typing = isTyping();
+  // Tizen IME keys: 65376 = Done, 65385 = Cancel
+  if (typing && code === 65385) { active.blur(); e.preventDefault(); return; }
+  if (typing && code === 65376) {
+    e.preventDefault();
+    if (active === $('#searchInput')) $('#searchForm').requestSubmit?.() || $('#searchForm').dispatchEvent(new Event('submit', { cancelable: true }));
+    else active.blur();
+    return;
+  }
+  const isBack = k === 'Escape' || k === 'GoBack' || k === 'BrowserBack' || code === 461 || code === 10009 || (k === 'Backspace' && !typing);
   if (player.isOpen() && !openDialog() && player.handleKey(e, isBack)) { e.preventDefault(); return; }
   if (isBack) {
-    if (openDialog()) return; // native dialog handles Escape
-    if (isTyping()) { document.activeElement.blur(); e.preventDefault(); return; }
+    if (typing) { active.blur(); e.preventDefault(); return; }
+    const dlg = openDialog();
+    if (dlg) {
+      if (k !== 'Escape') { e.preventDefault(); dlg.close(); } // native dialog handles Escape; TV Back (461/10009) needs close()
+      return;
+    }
     if (location.hash && location.hash !== '#/') { e.preventDefault(); history.back(); }
+    else if (code === 461 || code === 10009 || k === 'GoBack') { e.preventDefault(); exitTvApp(); }
     return;
+  }
+  // Toggle checkboxes or activate label file inputs with Enter (TV remotes lack Space).
+  if (k === 'Enter' || code === 23) {
+    if (e.isComposing || code === 229) return;
+    if (active?.tagName === 'INPUT' && active.type === 'checkbox') { e.preventDefault(); active.click(); return; }
+    if (active?.tagName === 'LABEL') { e.preventDefault(); active.querySelector('input')?.click(); return; }
   }
   const dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[k];
   if (!dir) return;
-  if (isTyping() && (dir === 'left' || dir === 'right')) return;
-  if (document.activeElement?.tagName === 'SELECT' && (dir === 'up' || dir === 'down') && !matchMedia('(pointer: none)').matches) return;
+  if (typing && !canEscapeInput(active, dir)) return;
+  if (active?.tagName === 'SELECT' && (dir === 'up' || dir === 'down') && !matchMedia('(pointer: none)').matches) return;
   e.preventDefault();
   // Remotes repeat a held key ~30 times a second; a few steps a second is enough and stays smooth.
   const t = performance.now();
@@ -1446,26 +1772,26 @@ document.addEventListener('keydown', e => {
   moveFocus(dir, e.repeat);
 });
 let lastMove = 0;
-// Enter on a focused <label> (file picker) or link-like element.
-document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && document.activeElement?.tagName === 'LABEL') document.activeElement.querySelector('input')?.click();
-});
 
 // Android's Back button calls this; returning false lets the app exit from the home screen.
 window.__cmBack = () => {
+  if (isTyping()) { document.activeElement.blur(); return true; }
   if (openDialog()) { openDialog().close(); return true; }
   if (player.isOpen() && !player.root.hidden) { player.close(); return true; }
-  if (isTyping()) { document.activeElement.blur(); return true; }
   if (location.hash && location.hash !== '#/') { history.back(); return true; }
   return false;
 };
 
 // Samsung Tizen needs media keys registered explicitly.
-try { ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaFastForward', 'MediaRewind'].forEach(k => window.tizen?.tvinputdevice?.registerKey(k)); } catch { /* not Tizen */ }
+try { ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaFastForward', 'MediaRewind', 'MediaStop'].forEach(k => window.tizen?.tvinputdevice?.registerKey(k)); } catch { /* not Tizen */ }
 
 // ---------------------------------------------------------------- router + boot
 // Results update while typing; Enter (or the TV keyboard's Search key) moves to the results.
 const searchHash = q => `#/search/${encodeURIComponent(q)}`;
+function updateSearchClear() {
+  const btn = $('#searchClear');
+  if (btn) btn.hidden = !$('#searchInput').value;
+}
 function runSearch(q) {
   if (location.hash === searchHash(q)) return false;
   if (location.hash.startsWith('#/search/')) { history.replaceState(history.state, '', searchHash(q)); router(); }
@@ -1473,18 +1799,47 @@ function runSearch(q) {
   return true;
 }
 let searchTimer;
-$('#searchInput').addEventListener('input', () => {
+const searchInputEl = $('#searchInput');
+searchInputEl.addEventListener('input', () => {
+  updateSearchClear();
   clearTimeout(searchTimer);
-  const q = $('#searchInput').value.trim();
+  const q = searchInputEl.value.trim();
   if (q.length >= 2) searchTimer = setTimeout(() => runSearch(q), 450);
 });
+searchInputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) return;
+  if (e.key === 'Enter' && !searchInputEl.value.trim()) {
+    e.preventDefault();
+    searchInputEl.focus();
+  }
+});
+$('#searchClear').onclick = () => {
+  clearTimeout(searchTimer);
+  searchInputEl.value = '';
+  updateSearchClear();
+  searchInputEl.focus();
+};
+$('#searchKbBtn').onclick = () => {
+  openTvKeyboard(searchInputEl, {
+    label: 'Search movies & series',
+    onDone: val => {
+      const q = val.trim();
+      if (!q) { searchInputEl.focus(); return; }
+      focusResults = true;
+      if (!runSearch(q) && view.dataset.page === 'search') { focusResults = false; ($('.page .poster-card') || $('.page .sort-chip'))?.focus(); }
+    },
+  });
+};
 $('#searchForm').onsubmit = e => {
   e.preventDefault();
   clearTimeout(searchTimer);
-  const q = $('#searchInput').value.trim();
+  const q = searchInputEl.value.trim();
   if (!q) return;
   focusResults = true;
-  if (!runSearch(q) && view.dataset.page === 'search' && $('.page .poster-card')) { focusResults = false; $('.page .poster-card').focus(); }
+  if (!runSearch(q) && view.dataset.page === 'search' && ($('.page .poster-card') || $('.page .sort-chip'))) {
+    focusResults = false;
+    ($('.page .poster-card') || $('.page .sort-chip')).focus();
+  }
 };
 
 // The top bar gets a solid background once the page scrolls under it.
@@ -1497,8 +1852,8 @@ function router() {
   let m;
   if ((m = h.match(/^#\/title\/(movie|series)\/([^/]+)(?:\/([^/]+))?$/))) return detail(m[1], decodeURIComponent(m[2]), m[3] && decodeURIComponent(m[3]));
   if ((m = h.match(/^#\/search\/(.+)$/))) return search(decodeURIComponent(m[1]));
-  if (document.activeElement !== $('#searchInput')) $('#searchInput').value = '';
-  if ((m = h.match(/^#\/browse\/(movie|series)\/(top|year)\/([^/]*)$/))) return browse(m[1], m[2], decodeURIComponent(m[3]));
+  if (document.activeElement !== $('#searchInput')) { $('#searchInput').value = ''; updateSearchClear(); }
+  if ((m = h.match(/^#\/browse\/(movie|series)\/(top|year|imdbRating)\/([^/]*)$/))) return browse(m[1], m[2], decodeURIComponent(m[3]));
   if ((m = h.match(/^#\/library(?:\/([^/]+))?$/))) return libraryPage(m[1] && decodeURIComponent(m[1]));
   if (h === '#/movies') return shelves('movie');
   if (h === '#/series') return shelves('series');
@@ -1512,10 +1867,21 @@ addEventListener('hashchange', e => {
 });
 
 async function loadServerConfig() {
-  try { serverConfig = await getJSON('/api/config'); }
-  catch { toast('Cannot reach the CineMoy server. Check "Server address" in Settings.', 8000); }
+  try {
+    serverConfig = await getJSON('/api/config');
+    return true;
+  } catch {
+    const packagedTv = location.protocol === 'file:' || (!!(window.tizen || window.webOSSystem || window.PalmSystem) && !settings.apiBase);
+    if (packagedTv && !settings.apiBase) openSettings({ focusApi: true });
+    toast('Cannot reach the CineMoy server. Check "Server address" in Settings.', 8000);
+    return false;
+  }
 }
 
-await loadServerConfig();
-router();
-setTimeout(checkForUpdate, 4000);
+async function boot() {
+  updateSearchClear();
+  await loadServerConfig();
+  router();
+  setTimeout(checkForUpdate, 4000);
+}
+boot();

@@ -1,7 +1,9 @@
 package app.cinemoy;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -37,6 +39,7 @@ import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.ui.CaptionStyleCompat;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.SubtitleView;
@@ -122,7 +125,47 @@ public class PlayerActivity extends Activity {
         titleView.setText(subtitle.isEmpty() ? title : title + "\n" + subtitle);
         statusUrl = req.optString("statusUrl");
 
-        // Torrents can take a while to find peers: generous timeouts, and a bigger buffer.
+        // Adapt buffer sizes & byte caps to device RAM so low-memory TVs/phones don't OOM alongside NodeEngine.
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+        long totalMb = 2048;
+        int memClass = 192;
+        boolean lowRam = false;
+        if (am != null) {
+            am.getMemoryInfo(mi);
+            if (mi.totalMem > 0) totalMb = mi.totalMem / (1024L * 1024L);
+            memClass = am.getMemoryClass();
+            lowRam = am.isLowRamDevice() || totalMb <= 2560 || memClass <= 192;
+        }
+        final int targetBufferBytes;
+        final int minBufferMs;
+        final int maxBufferMs;
+        final int playbackMs;
+        final int rebufferMs;
+        final int backBufferMs;
+        if (lowRam) {
+            targetBufferBytes = 16 * 1024 * 1024;
+            minBufferMs = 10_000;
+            maxBufferMs = 25_000;
+            playbackMs = 2_000;
+            rebufferMs = 4_500;
+            backBufferMs = 5_000;
+        } else if (totalMb <= 4608) {
+            targetBufferBytes = 36 * 1024 * 1024;
+            minBufferMs = 15_000;
+            maxBufferMs = 45_000;
+            playbackMs = 2_500;
+            rebufferMs = 5_000;
+            backBufferMs = 10_000;
+        } else {
+            targetBufferBytes = 64 * 1024 * 1024;
+            minBufferMs = 20_000;
+            maxBufferMs = 60_000;
+            playbackMs = 2_500;
+            rebufferMs = 6_000;
+            backBufferMs = 15_000;
+        }
+
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setConnectTimeoutMs(60_000)
                 .setReadTimeoutMs(60_000)
@@ -131,10 +174,14 @@ public class PlayerActivity extends Activity {
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
         DefaultLoadControl load = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(30_000, 120_000, 3_000, 10_000)
+                .setTargetBufferBytes(targetBufferBytes)
+                .setBufferDurationsMs(minBufferMs, maxBufferMs, playbackMs, rebufferMs)
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .setBackBuffer(backBufferMs, true)
                 .build();
         player = new ExoPlayer.Builder(this, renderers)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http))
+                        .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(6)))
                 .setLoadControl(load)
                 .build();
         view.setPlayer(player);

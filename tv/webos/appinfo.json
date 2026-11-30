@@ -1,0 +1,16 @@
+{
+  "id": "app.cinemoy",
+  "version": "0.3.0",
+  "vendor": "Saeed Moy",
+  "type": "web",
+  "main": "index.html",
+  "title": "CineMoy",
+  "icon": "icon-192.png",
+  "largeIcon": "icon-192.png",
+  "bgColor": "#0c0b10",
+  "iconColor": "#0c0b10",
+  "disableBackHistoryAPI": true,
+  "handlesRelaunch": false,
+  "supportTouchMode": "none",
+  "resolution": "1920x1080"
+}

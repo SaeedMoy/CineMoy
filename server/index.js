@@ -59,8 +59,8 @@ export function createApp(ctx) {
   }));
 
   app.get('/api/catalog', wrap(async (req, res) => {
-    const { type, list, q, genre, skip } = req.query;
-    res.json(await addons.catalog({ type, list, q, genre, skip }));
+    const { type, list, q, genre, skip, sort } = req.query;
+    res.json(await addons.catalog({ type, list, q, genre, skip, sort }));
   }));
 
   app.get('/api/meta/:type/:id', wrap(async (req, res) => {

@@ -32,12 +32,35 @@ export default class PieceStore {
   get(index, opts, cb) {
     if (typeof opts === 'function') { cb = opts; opts = null; }
     if (this.closed) return queueMicrotask(() => cb(new Error('Storage is closed')));
-    fs.readFile(this._file(index), (err, buf) => {
+    const file = this._file(index);
+    if (!opts) {
+      return fs.readFile(file, (err, buf) => {
+        cb(err ? (err.code === 'ENOENT' ? new Error('Chunk not found') : err) : null, buf);
+      });
+    }
+    const offset = opts.offset || 0;
+    // Read only the requested slice so multi-MB pieces do not spike heap memory on low-RAM devices.
+    fs.open(file, 'r', (err, fd) => {
       if (err) return cb(err.code === 'ENOENT' ? new Error('Chunk not found') : err);
-      if (!opts) return cb(null, buf);
-      const offset = opts.offset || 0;
-      const length = opts.length ?? buf.length - offset;
-      cb(null, buf.subarray(offset, offset + length));
+      const finish = (len) => {
+        if (len <= 0) { fs.close(fd, () => cb(null, Buffer.alloc(0))); return; }
+        const out = Buffer.allocUnsafe(len);
+        let read = 0;
+        const pump = () => {
+          fs.read(fd, out, read, len - read, offset + read, (rErr, n) => {
+            if (rErr) return fs.close(fd, () => cb(rErr));
+            read += n;
+            if (read >= len || n === 0) return fs.close(fd, () => cb(null, read === len ? out : out.subarray(0, read)));
+            pump();
+          });
+        };
+        pump();
+      };
+      if (opts.length != null) return finish(opts.length);
+      fs.fstat(fd, (sErr, st) => {
+        if (sErr) return fs.close(fd, () => cb(sErr));
+        finish(Math.max(0, st.size - offset));
+      });
     });
   }
 

@@ -1,5 +1,6 @@
 package app.cinemoy;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -13,6 +14,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Runs the CineMoy server (server/ bundled for Node 18 by scripts/bundle-server.mjs) inside the
@@ -46,13 +49,27 @@ public final class NodeEngine {
             try {
                 File project = new File(app.getFilesDir(), ASSET_DIR);
                 copyAssetsIfUpdated(app, project);
-                int code = startNode(new String[] {
-                        "node",
-                        new File(project, "server/index.mjs").getAbsolutePath(),
-                        "--port=" + PORT,
-                        "--host=127.0.0.1",
-                        "--cache-dir=" + new File(app.getCacheDir(), "torrents").getAbsolutePath(),
-                });
+                ActivityManager am = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                long totalMb = 2048;
+                boolean lowRam = false;
+                if (am != null) {
+                    am.getMemoryInfo(mi);
+                    if (mi.totalMem > 0) totalMb = mi.totalMem / (1024L * 1024L);
+                    lowRam = am.isLowRamDevice() || totalMb <= 2560;
+                }
+                int v8HeapMb = totalMb <= 1536 ? 96 : totalMb <= 2560 ? 144 : totalMb <= 4096 ? 224 : 320;
+                List<String> args = new ArrayList<>();
+                args.add("node");
+                args.add("--max-old-space-size=" + v8HeapMb);
+                if (lowRam) args.add("--optimize-for-size");
+                args.add(new File(project, "server/index.mjs").getAbsolutePath());
+                args.add("--port=" + PORT);
+                args.add("--host=127.0.0.1");
+                args.add("--cache-dir=" + new File(app.getCacheDir(), "torrents").getAbsolutePath());
+                args.add("--low-mem=" + (lowRam ? "1" : "0"));
+                args.add("--mem-mb=" + totalMb);
+                int code = startNode(args.toArray(new String[0]));
                 Log.e(TAG, "Node exited with code " + code);
             } catch (Exception e) {
                 Log.e(TAG, "Engine failed to start", e);

@@ -36,9 +36,26 @@ async function fetchJson(url, attempts = 3) {
 
 const enc = encodeURIComponent;
 
-// list: 'top' (popular, optional genre) or 'year' (genre = a year, e.g. 2026).
-export async function catalog({ type = 'movie', list = 'top', q, genre, skip }) {
-  if (!['top', 'year'].includes(list)) list = 'top';
+// list: 'top' (popular, optional genre), 'imdbRating' (top IMDb, optional genre), or 'year' (genre = a year, e.g. 2026).
+const parseYear = y => {
+  const m = String(y || '').match(/\d{4}/);
+  return m ? Number(m[0]) : 0;
+};
+
+export function sortCatalog(items, sort) {
+  if (!sort || sort === 'default') return items;
+  const copy = [...items];
+  const cmpName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+  if (sort === 'name-asc') return copy.sort(cmpName);
+  if (sort === 'name-desc') return copy.sort((a, b) => cmpName(b, a));
+  if (sort === 'rating-desc') return copy.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || cmpName(a, b));
+  if (sort === 'year-desc') return copy.sort((a, b) => (parseYear(b.year) || 0) - (parseYear(a.year) || 0) || cmpName(a, b));
+  if (sort === 'year-asc') return copy.sort((a, b) => (parseYear(a.year) || 9999) - (parseYear(b.year) || 9999) || cmpName(a, b));
+  return items;
+}
+
+export async function catalog({ type = 'movie', list = 'top', q, genre, skip, sort }) {
+  if (!['top', 'year', 'imdbRating'].includes(list)) list = 'top';
   if (list === 'year' && !genre) genre = String(new Date().getFullYear());
   const extras = [];
   if (q) extras.push(`search=${enc(q)}`);
@@ -46,13 +63,14 @@ export async function catalog({ type = 'movie', list = 'top', q, genre, skip }) 
   if (skip) extras.push(`skip=${Number(skip) || 0}`);
   const url = `${CINEMETA}/catalog/${type}/${list}${extras.length ? '/' + extras.join('&') : ''}.json`;
   const { metas = [] } = await getJson(url);
-  return metas.map(m => ({
+  const items = metas.map(m => ({
     id: m.imdb_id || m.id, type: m.type || type, name: m.name, poster: m.poster,
     background: m.background, logo: m.logo,
     year: m.releaseInfo || m.year, rating: m.imdbRating, runtime: m.runtime,
     genres: (m.genres || m.genre || []).slice(0, 3),
     description: m.description ? m.description.slice(0, 400) : '',
   }));
+  return sortCatalog(items, sort);
 }
 
 export async function meta(type, id) {
