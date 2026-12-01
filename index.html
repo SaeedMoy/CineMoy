@@ -3,402 +3,763 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CineMoy — Movies & series with Farsi subtitles</title>
-  <meta name="description" content="CineMoy streams movies and series on Windows, macOS, Linux, Android and Android TV, with Farsi subtitles found, matched and synced automatically. Free.">
-  <meta name="theme-color" content="#0b0910">
+  <title>CineMoy — Movies &amp; series with Farsi subtitles</title>
+  <meta name="description" content="CineMoy streams movies and series on Windows, macOS, Linux, Android and Android TV — with automatic Farsi subtitles, 4K HDR, offline downloads, and TV quick access.">
+  <meta name="theme-color" content="#0b0a09">
   <meta property="og:title" content="CineMoy">
-  <meta property="og:description" content="Movies & series with Farsi subtitles — Windows, macOS, Linux, Android, Android TV.">
+  <meta property="og:description" content="Movies &amp; series with Farsi subtitles — Windows, macOS, Linux, Android, Android TV.">
   <meta property="og:image" content="https://cinemoy.fun/icon-192.png">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;600;800&display=swap">
   <style>
     :root {
-      --ink: #0b0910;
-      --ink-2: #131019;
-      --line: rgba(240, 232, 222, .12);
-      --line-2: rgba(240, 232, 222, .22);
-      --paper: #f0e8de;
-      --dim: #9a91a6;
-      --coral: #ff6f61;
-      --gold: #d9b26a;
-      --serif: "Instrument Serif", Georgia, serif;
-      --sans: "Inter Tight", system-ui, sans-serif;
-      --mono: "JetBrains Mono", ui-monospace, monospace;
+      --bg: #0b0a09;
+      --bg-2: #161412;
+      --bg-3: #221e1a;
+      --border: rgba(255, 255, 255, .08);
+      --border-strong: rgba(255, 255, 255, .16);
+      --text: #f6f4f0;
+      --muted: #9e988f;
+      --accent: #e59a32;
+      --accent-2: #f4b85a;
+      --accent-ink: #1a1205;
+      --gold: #f0b94c;
+      --good: #34d399;
+      --hdr: #7dd3fc;
+      --radius: 16px;
+      --sans: "Inter", Vazirmatn, system-ui, -apple-system, sans-serif;
       --fa: Vazirmatn, Tahoma, sans-serif;
-      --gutter: clamp(20px, 4.5vw, 72px);
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+      --gutter: clamp(18px, 4.5vw, 64px);
+      color-scheme: dark;
     }
+
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-    body { margin: 0; background: var(--ink); color: var(--paper); font: 400 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
-    a { color: inherit; text-decoration: none; }
-    ::selection { background: var(--coral); color: var(--ink); }
-
-    /* film grain over everything */
-    body::after {
-      content: ""; position: fixed; inset: -50%; z-index: 100; pointer-events: none; opacity: .07;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-      animation: grain 1s steps(6) infinite;
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse 75% 45% at 50% -8%, rgba(229, 154, 50, .14), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      font: 400 16px/1.6 var(--sans);
+      -webkit-font-smoothing: antialiased;
     }
-    @keyframes grain { 0% { transform: translate(0, 0); } 33% { transform: translate(-3%, 2%); } 66% { transform: translate(2%, -3%); } 100% { transform: translate(0, 0); } }
+    a { color: inherit; text-decoration: none; }
+    ::selection { background: var(--accent); color: var(--accent-ink); }
 
-    .mono { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
-    .wrap { padding: 0 var(--gutter); max-width: 1440px; margin: 0 auto; }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 0 var(--gutter); }
+    .mono { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; color: var(--muted); }
 
-    /* ── top bar */
-    .top { display: flex; align-items: center; justify-content: space-between; height: 76px; border-bottom: 1px solid var(--line); }
-    .mark { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.01em; font-size: 17px; }
-    .mark img { width: 26px; height: 26px; }
-    .top nav { display: flex; gap: 32px; align-items: center; }
-    .top nav a { color: var(--dim); font-size: 14px; transition: color .2s; }
-    .top nav a:hover { color: var(--paper); }
-    .top nav .get { color: var(--paper); border-bottom: 1px solid var(--coral); padding-bottom: 2px; }
+    /* ── Top Navigation (matches CineMoy app bar) */
+    .top {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 10, 9, .94);
+      border-bottom: 1px solid var(--border);
+    }
+    .top-in {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      height: 70px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -.01em;
+    }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--accent), #d97724);
+      box-shadow: 0 6px 16px rgba(229, 154, 50, .28);
+    }
+    .brand-badge img { width: 20px; height: 20px; filter: brightness(0.12); }
+    .brand span b { color: var(--accent-2); }
 
-    /* ── hero */
-    .hero { padding: clamp(40px, 7vw, 96px) 0 0; }
-    .hero-head { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 40px; margin-bottom: clamp(32px, 4vw, 56px); }
-    h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(52px, 9.4vw, 148px); line-height: .92; letter-spacing: -.025em; margin: 0; }
-    h1 em { color: var(--coral); }
-    .hero-side { max-width: 330px; padding-bottom: 12px; }
-    .hero-side p { margin: 0 0 22px; color: #cfc6d6; font-size: 16px; }
-    .hero-side .fa { font-family: var(--fa); direction: rtl; text-align: right; color: var(--dim); font-size: 15px; margin-bottom: 26px; }
+    .top nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+    .top nav a {
+      position: relative;
+      padding: 8px 14px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      transition: color .15s;
+    }
+    .top nav a:hover { color: var(--text); }
+    .top nav a.active { color: var(--text); }
+    .top nav a.active::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -2px;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-bottom: 5px solid var(--accent);
+    }
+    .top nav .cta-sm {
+      margin-left: 10px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 700;
+    }
+    .top nav .cta-sm:hover { background: var(--accent-2); color: var(--accent-ink); }
 
-    .btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 28px; padding: 15px 18px 15px 22px; background: var(--paper); color: var(--ink); font-weight: 600; font-size: 15px; border-radius: 4px; transition: background .2s, transform .2s; }
-    .btn:hover { background: var(--coral); }
-    .btn .arrow { width: 18px; height: 18px; transition: transform .25s; }
-    .btn:hover .arrow { transform: translateY(2px); }
-    .btn small { display: block; font: 500 11px/1.2 var(--mono); letter-spacing: .04em; opacity: .55; margin-top: 3px; }
-    .alt { display: block; margin-top: 14px; font-size: 13px; color: var(--dim); }
-    .alt a { color: var(--paper); border-bottom: 1px solid var(--line-2); }
+    /* ── Hero */
+    .hero { padding: clamp(44px, 6vw, 84px) 0 40px; }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr);
+      gap: clamp(28px, 4vw, 56px);
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(229, 154, 50, .14);
+      border: 1px solid rgba(229, 154, 50, .35);
+      color: var(--accent-2);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+    .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
 
-    /* ── the screen */
-    .screen { position: relative; aspect-ratio: 2.39 / 1; overflow: hidden; background: #050407; border-radius: 2px; }
-    .scene { position: absolute; inset: 0; }
-    .sky { position: absolute; inset: 0 0 38% 0; background: linear-gradient(180deg, #0d0a18 0%, #24143a 38%, #6a2a48 70%, #e0644f 93%, #f3a35f 100%); }
-    .sun { position: absolute; left: 61%; top: 50%; width: 9%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle, #ffe3b0 0%, #ffb36b 45%, rgba(255,140,90,0) 70%); filter: blur(2px); animation: sink 24s ease-in-out infinite alternate; }
-    @keyframes sink { from { top: 48%; } to { top: 58%; } }
-    .sea { position: absolute; inset: 62% 0 0 0; background: linear-gradient(180deg, #3b1a2c 0%, #150c1c 55%, #07050b 100%); overflow: hidden; }
-    .sea::before { content: ""; position: absolute; left: 61%; top: 0; width: 22%; height: 100%; transform: translateX(-50%); background: repeating-linear-gradient(180deg, rgba(255,190,130,.55) 0 2px, transparent 2px 9px); mask-image: linear-gradient(180deg, #000 0%, transparent 85%); -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 85%); animation: shimmer 3.5s linear infinite; }
-    @keyframes shimmer { to { background-position: 0 18px; } }
-    .ridge { position: absolute; left: 0; right: 0; bottom: 38%; height: 18%; background: #0b0710; clip-path: polygon(0 100%, 0 62%, 8% 48%, 15% 58%, 24% 30%, 31% 46%, 38% 40%, 44% 64%, 52% 72%, 70% 78%, 78% 60%, 86% 66%, 93% 44%, 100% 56%, 100% 100%); opacity: .9; }
-    .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 55% 55%, transparent 40%, rgba(0,0,0,.65) 100%); }
+    h1 {
+      font-weight: 800;
+      font-size: clamp(40px, 5.2vw, 68px);
+      line-height: 1.04;
+      letter-spacing: -.03em;
+      margin: 0 0 18px;
+      text-wrap: balance;
+    }
+    h1 em { font-style: normal; color: var(--accent-2); }
+    .hero-copy p { margin: 0 0 14px; color: #cfc9bf; font-size: 17px; max-width: 46ch; }
+    .hero-copy .fa {
+      font-family: var(--fa);
+      direction: rtl;
+      text-align: right;
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 26px;
+    }
 
-    .sub { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); width: 90%; text-align: center; font-family: var(--fa); font-weight: 500; font-size: clamp(15px, 2.3vw, 34px); line-height: 1.5; direction: rtl; color: #fff; text-shadow: 0 0 2px #000, 0 2px 6px rgba(0,0,0,.9); transition: opacity .35s; }
-    .sub.out { opacity: 0; }
-    .hud { position: absolute; left: 2.2%; right: 2.2%; display: flex; justify-content: space-between; align-items: center; font: 500 clamp(9px, 1vw, 12px)/1 var(--mono); letter-spacing: .06em; color: rgba(255,255,255,.72); text-transform: uppercase; }
-    .hud.t { top: 5%; }
-    .hud.b { bottom: 4.5%; }
-    .hud .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--coral); margin-right: 8px; animation: blink 1.6s infinite; }
-    @keyframes blink { 50% { opacity: .25; } }
-    .bar { flex: 1; height: 2px; margin: 0 18px; background: rgba(255,255,255,.2); position: relative; }
-    .bar i { position: absolute; inset: 0 auto 0 0; width: 37%; background: var(--paper); }
-    .bar i::after { content: ""; position: absolute; right: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--paper); }
+    .hero-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+      padding: 13px 22px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 10px 28px rgba(229, 154, 50, .25);
+      transition: background-color .15s, transform .15s;
+    }
+    .btn:hover { background: var(--accent-2); transform: translateY(-1px); }
+    .btn small { display: block; font: 600 11px/1.2 var(--mono); opacity: .78; margin-top: 2px; }
+    .btn svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 18px;
+      border-radius: 12px;
+      background: var(--bg-2);
+      border: 1px solid var(--border-strong);
+      font-weight: 600;
+      font-size: 14px;
+      transition: border-color .15s, background-color .15s;
+    }
+    .btn-ghost:hover { border-color: var(--accent); background: var(--bg-3); }
 
-    .caption { display: flex; justify-content: space-between; gap: 20px; padding: 14px 0 0; }
+    /* ── Interactive App Preview Mockup (mirrors CineMoy 0.3.0 UI) */
+    .app-frame {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, .75);
+      display: grid;
+      grid-template-columns: 48px 1fr;
+    }
+    .mock-rail {
+      background: #0e0d0c;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 0;
+      gap: 12px;
+    }
+    .mock-rail-logo {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: grid;
+      place-items: center;
+      margin-bottom: 6px;
+    }
+    .mock-rail-logo img { width: 15px; height: 15px; filter: brightness(0.12); }
+    .mock-rail i {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-style: normal;
+    }
+    .mock-rail i.on { background: rgba(229, 154, 50, .16); color: var(--accent-2); }
+    .mock-rail svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-    /* ── ticker */
-    .ticker { margin-top: clamp(56px, 7vw, 96px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; white-space: nowrap; }
-    .ticker div { display: inline-block; padding: 18px 0; animation: roll 40s linear infinite; }
-    .ticker span { font-family: var(--serif); font-size: clamp(22px, 2.6vw, 34px); margin: 0 28px; }
-    .ticker span:nth-child(even) { font-style: italic; color: var(--dim); }
-    @keyframes roll { to { transform: translateX(-50%); } }
+    .mock-main { position: relative; min-width: 0; }
+    .mock-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 16px;
+      font-size: 11px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 10, 9, .85);
+    }
+    .mock-top b { color: var(--text); font-weight: 700; position: relative; }
+    .mock-top b::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -8px;
+      transform: translateX(-50%);
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-bottom: 4px solid var(--accent);
+    }
+    .mock-search {
+      margin-left: auto;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      color: var(--muted);
+    }
 
-    /* ── sections */
-    .sec { padding: clamp(72px, 10vw, 140px) 0; }
-    .sec-head { display: grid; grid-template-columns: 220px 1fr; gap: 40px; margin-bottom: clamp(36px, 5vw, 64px); }
-    h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 5.6vw, 84px); line-height: .98; letter-spacing: -.02em; margin: 0; }
-    h2 em { color: var(--dim); }
+    .mock-hero {
+      position: relative;
+      padding: 18px 18px 16px;
+      background:
+        radial-gradient(circle at 78% 35%, rgba(229, 154, 50, .28), transparent 55%),
+        linear-gradient(90deg, #0b0a09 28%, rgba(26, 20, 14, .82) 70%, #24190f 100%);
+      border-bottom: 1px solid var(--border);
+    }
+    .mock-badges { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+    .mock-pill { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(229, 154, 50, .16); color: var(--accent-2); border: 1px solid rgba(229, 154, 50, .35); }
+    .mock-hdr { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(56, 189, 248, .18); color: var(--hdr); border: 1px solid rgba(56, 189, 248, .35); }
+    .mock-hero h3 { margin: 0 0 6px; font-size: 20px; font-weight: 800; line-height: 1.15; }
+    .mock-hero p { margin: 0 0 12px; font-size: 11px; color: #cbc4b8; max-width: 42ch; }
+    .mock-cta { display: flex; align-items: center; gap: 8px; }
+    .mock-watch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .mock-plus {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: rgba(22, 20, 18, .8);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      color: var(--text);
+    }
 
-    /* downloads: a spec sheet */
-    .dl { border-top: 1px solid var(--line-2); }
-    .dl-group { display: grid; grid-template-columns: 220px 1fr; gap: 40px; padding: 28px 0 8px; border-bottom: 1px solid var(--line-2); }
-    .dl-group h3 { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -.01em; }
-    .dl-group h3 + .mono { margin-top: 6px; display: block; line-height: 1.6; }
-    .row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 28px; padding: 18px 0; border-bottom: 1px solid var(--line); transition: padding .25s, color .2s; }
-    .row:last-child { border-bottom: 0; }
-    .row b { font-weight: 500; font-size: 17px; }
-    .row b .rec { font: 500 10px/1 var(--mono); letter-spacing: .08em; color: var(--ink); background: var(--coral); padding: 4px 6px 3px; border-radius: 2px; margin-left: 10px; vertical-align: 3px; display: none; }
+    /* Animated Farsi subtitle strip inside the preview */
+    .mock-sub-bar {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(11, 10, 9, .86);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .mock-sub-text {
+      font-family: var(--fa);
+      direction: rtl;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      transition: opacity .3s;
+    }
+    .mock-sub-text.out { opacity: 0; }
+    .mock-tc { font-family: var(--mono); font-size: 10px; color: var(--accent-2); flex: none; }
+
+    .mock-shelf { padding: 14px 18px 18px; }
+    .mock-shelf-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; margin-bottom: 10px; }
+    .mock-shelf-head span { font-size: 10px; color: var(--muted); font-weight: 500; }
+    .mock-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .mock-card {
+      aspect-ratio: 2 / 3;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: linear-gradient(160deg, #25201b, #141210);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .mock-card.focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(229, 154, 50, .3); }
+    .mock-card .rt { align-self: flex-start; font-size: 9px; font-weight: 700; padding: 2px 5px; border-radius: 5px; background: rgba(11, 10, 9, .85); color: var(--gold); }
+    .mock-card .nm { font-size: 10px; font-weight: 700; line-height: 1.25; }
+    .mock-card .yr { font-size: 9px; color: var(--muted); }
+
+    /* ── Sections */
+    .sec { padding: clamp(56px, 8vw, 108px) 0; border-top: 1px solid var(--border); }
+    .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 32px; }
+    h2 { font-weight: 800; font-size: clamp(28px, 3.6vw, 44px); line-height: 1.1; letter-spacing: -.02em; margin: 6px 0 0; }
+    h2 em { font-style: normal; color: var(--accent-2); }
+
+    /* ── Downloads grid (cards matching the app) */
+    .dl-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .dl-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .dl-card.mine { border-color: rgba(229, 154, 50, .45); }
+    .dl-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .dl-card-head h3 { margin: 0; font-size: 20px; font-weight: 800; }
+    .dl-rows { display: flex; flex-direction: column; gap: 8px; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      transition: border-color .15s, background-color .15s;
+    }
+    .row:hover { border-color: var(--accent); background: var(--bg-3); }
+    .row b { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .row b .rec {
+      font: 700 10px/1 var(--mono);
+      letter-spacing: .04em;
+      color: var(--accent-ink);
+      background: var(--accent);
+      padding: 4px 7px;
+      border-radius: 6px;
+      display: none;
+    }
     .row.recommended b .rec { display: inline-block; }
-    .row p { margin: 3px 0 0; color: var(--dim); font-size: 14px; }
-    .row .size { font-family: var(--mono); font-size: 13px; color: var(--dim); min-width: 64px; text-align: right; }
-    .row svg { width: 22px; height: 22px; stroke: var(--paper); fill: none; stroke-width: 1.5; transition: transform .25s, stroke .2s; }
-    .row:hover { padding-left: 12px; }
-    .row:hover svg { transform: translateY(3px); stroke: var(--coral); }
-    .after { margin: 22px 0 0 260px; color: var(--dim); font-size: 14px; }
-    .after a { color: var(--paper); border-bottom: 1px solid var(--line-2); }
+    .row p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+    .row-right { display: flex; align-items: center; gap: 12px; flex: none; }
+    .row .size { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+    .row svg { width: 18px; height: 18px; stroke: var(--accent-2); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .after { margin: 20px 0 0; color: var(--muted); font-size: 14px; }
+    .after a { color: var(--accent-2); border-bottom: 1px solid rgba(229, 154, 50, .4); }
 
-    /* features: numbered credits */
-    .feats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line-2); }
-    .feat { padding: 32px 32px 40px 0; border-bottom: 1px solid var(--line); }
-    .feat:not(:nth-child(3n+1)) { padding-left: 32px; border-left: 1px solid var(--line); }
-    .feat .n { font-family: var(--mono); font-size: 12px; color: var(--coral); }
-    .feat h3 { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.05; margin: 18px 0 12px; }
-    .feat p { margin: 0; color: var(--dim); font-size: 15px; max-width: 34ch; }
+    /* ── Features bento */
+    .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .feat {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .feat .tag {
+      display: inline-block;
+      font: 700 11px/1 var(--mono);
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: rgba(229, 154, 50, .14);
+      color: var(--accent-2);
+      margin-bottom: 14px;
+    }
+    .feat h3 { margin: 0 0 8px; font-size: 19px; font-weight: 700; }
+    .feat p { margin: 0; color: var(--muted); font-size: 14px; }
 
-    /* farsi spotlight */
-    .spot { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 96px); align-items: center; }
-    .spot .big { font-family: var(--fa); font-weight: 700; font-size: clamp(64px, 11vw, 168px); line-height: 1; direction: rtl; text-align: right; color: var(--paper); letter-spacing: -.01em; }
-    .spot .big span { color: var(--coral); }
-    .spot ul { list-style: none; margin: 28px 0 0; padding: 0; border-top: 1px solid var(--line-2); }
-    .spot li { display: flex; justify-content: space-between; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
-    .spot li span:last-child { color: var(--dim); text-align: right; }
+    /* ── Farsi spotlight */
+    .spot {
+      background: linear-gradient(135deg, var(--bg-2), #1d1812);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: clamp(24px, 4vw, 48px);
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap: 36px;
+      align-items: center;
+    }
+    .spot ul { list-style: none; margin: 22px 0 0; padding: 0; border-top: 1px solid var(--border); }
+    .spot li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+    .spot li span:last-child { color: var(--muted); text-align: right; }
+    .spot .big {
+      font-family: var(--fa);
+      font-weight: 800;
+      font-size: clamp(48px, 6.5vw, 92px);
+      line-height: 1.1;
+      direction: rtl;
+      text-align: right;
+    }
+    .spot .big span { color: var(--accent-2); }
 
-    /* install */
-    .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--line-2); }
-    .steps > div { padding: 32px 40px 8px 0; }
-    .steps > div:nth-child(even) { padding-left: 40px; border-left: 1px solid var(--line); }
-    .steps > div:nth-child(n+3) { padding-top: 48px; }
-    .steps h3 { font-family: var(--serif); font-weight: 400; font-size: 34px; margin: 0 0 18px; }
-    .steps ol { list-style: none; counter-reset: s; margin: 0; padding: 0; }
-    .steps li { counter-increment: s; display: grid; grid-template-columns: 40px 1fr; padding: 13px 0; border-bottom: 1px solid var(--line); color: #d8d0de; font-size: 15px; }
-    .steps li::before { content: counter(s, decimal-leading-zero); font: 500 12px/1.9 var(--mono); color: var(--dim); }
-    .steps code { font-family: var(--mono); font-size: 13px; color: var(--paper); border-bottom: 1px solid var(--coral); }
+    /* ── Install cards */
+    .steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .step-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .step-card h3 { margin: 0 0 14px; font-size: 20px; font-weight: 800; }
+    .step-card ol { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+    .step-card li {
+      counter-increment: s;
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 8px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      color: #d6d0c6;
+      font-size: 14px;
+    }
+    .step-card li:last-child { border-bottom: 0; }
+    .step-card li::before { content: counter(s, decimal-leading-zero); font: 600 12px/1.6 var(--mono); color: var(--accent-2); }
+    .step-card code { font-family: var(--mono); font-size: 12.5px; color: var(--text); background: var(--bg); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--border); }
 
-    /* footer */
-    footer { border-top: 1px solid var(--line); padding-top: 40px; overflow: hidden; }
-    .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 20px 60px; }
-    .foot p { margin: 0; max-width: 520px; color: var(--dim); font-size: 13px; }
-    .foot nav { display: flex; gap: 28px; font-size: 14px; }
-    .foot nav a { color: var(--dim); }
-    .foot nav a:hover { color: var(--paper); }
-    .wordmark { font-family: var(--serif); font-size: clamp(110px, 25vw, 420px); line-height: .78; letter-spacing: -.045em; margin: 48px 0 -0.08em; white-space: nowrap; color: transparent; -webkit-text-stroke: 1px var(--line-2); user-select: none; }
-    .wordmark i { -webkit-text-stroke: 1px rgba(255,111,97,.55); }
+    /* ── Footer */
+    footer { border-top: 1px solid var(--border); padding: 36px 0 48px; }
+    .foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px 40px; }
+    .foot p { margin: 0; max-width: 560px; color: var(--muted); font-size: 13px; }
+    .foot nav { display: flex; gap: 22px; font-size: 14px; font-weight: 600; color: var(--muted); }
+    .foot nav a:hover { color: var(--accent-2); }
 
-    /* reveal on scroll */
-    .reveal { opacity: 0; transform: translateY(18px); transition: opacity .8s ease, transform .8s ease; }
-    .reveal.in { opacity: 1; transform: none; }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; }
-      .reveal { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
+      .reveal.in { opacity: 1; transform: none; }
     }
 
     @media (max-width: 960px) {
-      .hero-head, .sec-head, .dl-group, .spot { grid-template-columns: 1fr; }
-      .hero-head { gap: 28px; }
-      .hero-side { max-width: none; }
-      .hero-side .fa { text-align: left; }
-      .sec-head { gap: 14px; }
-      .dl-group { gap: 12px; }
-      .after { margin-left: 0; }
+      .hero-grid, .dl-grid, .spot, .steps { grid-template-columns: 1fr; }
       .feats { grid-template-columns: 1fr 1fr; }
-      .feat:not(:nth-child(3n+1)) { padding-left: 0; border-left: 0; }
-      .feat:nth-child(even) { padding-left: 28px; border-left: 1px solid var(--line); }
-      .steps { grid-template-columns: 1fr; }
-      .steps > div:nth-child(even) { padding-left: 0; border-left: 0; }
-      .steps > div:nth-child(n+2) { padding-top: 40px; }
-      .spot .big { text-align: left; }
+      .hero-copy .fa { text-align: left; }
     }
     @media (max-width: 620px) {
-      .top nav a:not(.get) { display: none; }
-      .screen { aspect-ratio: 16 / 10; }
-      .hud.t span:last-child, .caption span:last-child { display: none; }
+      .top nav a:not(.cta-sm) { display: none; }
       .feats { grid-template-columns: 1fr; }
-      .feat:nth-child(even) { padding-left: 0; border-left: 0; }
-      .row { grid-template-columns: 1fr auto; }
-      .row .size { display: none; }
-      .btn { width: 100%; }
+      .app-frame { grid-template-columns: 1fr; }
+      .mock-rail { display: none; }
+      .mock-cards { grid-template-columns: repeat(2, 1fr); }
+      .btn { width: 100%; justify-content: space-between; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header class="top">
-      <a class="mark" href="#"><img src="logo.svg" alt="">CineMoy</a>
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="brand" href="#">
+        <span class="brand-badge"><img src="logo.svg" alt=""></span>
+        <span>Cine<b>Moy</b></span>
+      </a>
       <nav>
+        <a class="active" href="#top">Overview</a>
         <a href="#features">Features</a>
         <a href="#install">Install</a>
         <a href="https://github.com/SaeedMoy/CineMoy" target="_blank" rel="noopener">GitHub</a>
-        <a class="get" href="#download">Download</a>
+        <a class="cta-sm" href="#download">Download</a>
       </nav>
-    </header>
+    </div>
+  </header>
 
+  <main id="top">
     <section class="hero">
-      <div class="hero-head">
-        <h1>Every film.<br><em>In Farsi.</em></h1>
-        <div class="hero-side">
-          <p>Movies and series on your PC, phone and TV. Press play — CineMoy finds the stream and brings the Farsi subtitles.</p>
-          <p class="fa" lang="fa">فیلم و سریال، با زیرنویس فارسی. روی کامپیوتر، گوشی و تلویزیون.</p>
-          <a class="btn" id="heroBtn" href="#download">
-            <span><span id="heroLabel">Download CineMoy</span><small id="heroMeta">Free · Windows · Mac · Linux · Android</small></span>
-            <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-          </a>
-          <span class="alt" id="heroAlt">or see <a href="#download">all downloads</a></span>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow"><i></i>Free &amp; Open Source · Windows, Mac, Linux, Android &amp; TV</div>
+          <h1>Every film.<br><em>In Farsi.</em></h1>
+          <p>Stream movies and series with 4K HDR, offline downloads, smart sorting, and automatic Farsi subtitles — designed for desktop, phone, and 10-foot TV remotes.</p>
+          <p class="fa" lang="fa">تماشای فیلم و سریال با زیرنویس فارسی خودکار، کیفیت 4K HDR، امکان دانلود و رابط کاربری اختصاصی تلویزیون.</p>
+          <div class="hero-actions">
+            <a class="btn" id="heroBtn" href="#download">
+              <span><span id="heroLabel">Download CineMoy</span><small id="heroMeta">Windows · macOS · Linux · Android</small></span>
+              <svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5M4 20h16"/></svg>
+            </a>
+            <a class="btn-ghost" href="#download">All platforms</a>
+          </div>
+        </div>
+
+        <!-- App UI Preview matching CineMoy 0.3.0 -->
+        <div class="app-frame" aria-hidden="true">
+          <div class="mock-rail">
+            <div class="mock-rail-logo"><img src="logo.svg" alt=""></div>
+            <i class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg></i>
+            <i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/></svg></i>
+            <i><svg viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8z"/></svg></i>
+            <i><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M4 18.5h16"/></svg></i>
+          </div>
+          <div class="mock-main">
+            <div class="mock-top">
+              <b>Home</b><span>Movies</span><span>Series</span><span>My List</span><span>Downloads</span>
+              <span class="mock-search">Search · ⌨</span>
+            </div>
+            <div class="mock-hero">
+              <div class="mock-badges">
+                <span class="mock-pill">Featured · ★ 8.6 IMDb</span>
+                <span class="mock-hdr">DV · HDR10</span>
+              </div>
+              <h3>Cinema on every screen</h3>
+              <p>One-click best torrent or Debrid source, automatic Persian subtitles with ±0.5s sync, and offline downloads.</p>
+              <div class="mock-cta">
+                <span class="mock-watch">▶ Watch Now</span>
+                <span class="mock-plus">+</span>
+                <span class="mock-plus">⬇</span>
+              </div>
+              <div class="mock-sub-bar">
+                <span class="mock-sub-text" id="sub">قطار ساعت نه حرکت می‌کنه.</span>
+                <span class="mock-tc" id="tc">01:12:44</span>
+              </div>
+            </div>
+            <div class="mock-shelf">
+              <div class="mock-shelf-head">Popular Movies <span>Sort: IMDb ★ · Year · A–Z</span></div>
+              <div class="mock-cards">
+                <div class="mock-card focus"><span class="rt">★ 8.8</span><div><div class="nm">Sci-Fi Epic</div><div class="yr">2025 · 4K HDR</div></div></div>
+                <div class="mock-card"><span class="rt">★ 8.4</span><div><div class="nm">Noir Thriller</div><div class="yr">2024 · 1080p</div></div></div>
+                <div class="mock-card"><span class="rt">★ 8.2</span><div><div class="nm">Action Drama</div><div class="yr">2025 · DV</div></div></div>
+                <div class="mock-card"><span class="rt">★ 8.0</span><div><div class="nm">Animation</div><div class="yr">2024 · 1080p</div></div></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-
-      <div class="screen" aria-hidden="true">
-        <div class="scene"><div class="sky"></div><div class="sun"></div><div class="ridge"></div><div class="sea"></div><div class="vignette"></div></div>
-        <div class="hud t"><span><span class="dot"></span>CineMoy · 1080p</span><span>زیرنویس · فارسی ✓</span></div>
-        <div class="sub" id="sub">قطار ساعت نه حرکت می‌کنه.</div>
-        <div class="hud b"><span id="tc">01:12:44</span><span class="bar"><i id="prog"></i></span><span>02:01:09</span></div>
-      </div>
-      <div class="caption"><span class="mono">Fig. 1 — Subtitles found, matched to the video and synced</span><span class="mono">Android TV · Windows · Mac · Linux</span></div>
-
-      <div class="ticker" aria-hidden="true"><div>
-        <span>Farsi subtitles</span><span>4K HDR</span><span>Android TV</span><span>Dolby &amp; DTS</span><span>Subtitle sync</span><span>Continue watching</span><span>Next episode</span><span>Debrid</span>
-        <span>Farsi subtitles</span><span>4K HDR</span><span>Android TV</span><span>Dolby &amp; DTS</span><span>Subtitle sync</span><span>Continue watching</span><span>Next episode</span><span>Debrid</span>
-      </div></div>
     </section>
 
     <section class="sec" id="download">
-      <div class="sec-head reveal">
-        <span class="mono">01 — Download</span>
-        <h2>Get the app. <em>It's free.</em></h2>
-      </div>
-      <div class="dl reveal">
-        <div class="dl-group" id="gAndroid">
-          <div><h3>Android &amp; Android TV</h3><span class="mono">Android 7.0+<br>Phones · Google TV · TV boxes</span></div>
+      <div class="wrap">
+        <div class="sec-head reveal">
           <div>
-            <a class="row" data-asset="arm64" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-              <div><b>Phones &amp; newer TVs<span class="rec">Recommended</span></b><p>Most phones, Google TV, Chromecast with Google TV</p></div>
-              <span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-            </a>
-            <a class="row" data-asset="armv7" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-              <div><b>TV boxes &amp; sticks</b><p>32-bit devices — use this if the first one won't install</p></div>
-              <span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-            </a>
-            <a class="row" data-asset="universal" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-              <div><b>Universal</b><p>Runs on any Android device, larger download</p></div>
-              <span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-            </a>
+            <span class="mono">DOWNLOAD</span>
+            <h2>Get CineMoy. <em>It's free.</em></h2>
           </div>
+          <span class="mono" id="verLine">Latest release</span>
         </div>
-        <div class="dl-group" id="gWin">
-          <div><h3>Windows</h3><span class="mono">Windows 10 / 11<br>64-bit</span></div>
-          <div>
-            <a class="row" data-asset="setup" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-              <div><b>Installer<span class="rec">Recommended</span></b><p>Adds CineMoy to the Start menu</p></div>
-              <span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-            </a>
-            <a class="row" data-asset="portable" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-              <div><b>Portable</b><p>No installation — run it from any folder or USB stick</p></div>
-              <span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-            </a>
-          </div>
-        </div>
-        <div class="dl-group" id="gMac">
-          <div><h3>macOS</h3><span class="mono">macOS 11 or newer<br>Apple menu → About This Mac</span></div>
-          <div>
-            <a class="row" data-asset="macArm" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-              <div><b>Apple Silicon<span class="rec">Recommended</span></b><p>Macs with an M1, M2, M3 or M4 chip — most Macs since 2020</p></div>
-              <span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-            </a>
-            <a class="row" data-asset="macIntel" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-              <div><b>Intel</b><p>Macs with an Intel processor</p></div>
-              <span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-            </a>
-          </div>
-        </div>
-        <div class="dl-group" id="gLinux">
-          <div><h3>Linux</h3><span class="mono">64-bit (x86_64)</span></div>
-          <div>
-            <a class="row" data-asset="appimage" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-              <div><b>AppImage<span class="rec">Recommended</span></b><p>Any distribution — one file, no installation</p></div>
-              <span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-            </a>
-            <a class="row" data-asset="deb" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-              <div><b>Ubuntu / Debian</b><p>.deb package — adds CineMoy to your app menu</p></div>
-              <span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-            </a>
-          </div>
-        </div>
-      </div>
-      <p class="after reveal"><span id="verLine">Latest version</span> · Already installed? CineMoy updates itself. Older versions on <a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener">GitHub</a>.</p>
-    </section>
 
-    <section class="sec" id="features" style="padding-top:0">
-      <div class="sec-head reveal">
-        <span class="mono">02 — What it does</span>
-        <h2>Press play.<br><em>That's the whole manual.</em></h2>
-      </div>
-      <div class="feats reveal">
-        <div class="feat"><span class="n">01</span><h3>One button</h3><p>CineMoy picks the best stream your device can play — the right quality, plenty of peers, no oversized files.</p></div>
-        <div class="feat"><span class="n">02</span><h3>Picks up where you left</h3><p>Continue watching on the home screen. Series roll into the next episode by themselves.</p></div>
-        <div class="feat"><span class="n">03</span><h3>Built for the couch</h3><p>A big-screen home with rows of titles, made to be driven entirely by an Android TV remote.</p></div>
-        <div class="feat"><span class="n">04</span><h3>Plays the hard files</h3><p>HEVC, 4K HDR, Dolby and DTS audio play natively on Android — no extra player apps.</p></div>
-        <div class="feat"><span class="n">05</span><h3>Nothing to sign up for</h3><p>No account, no subscription, no ads. Everything runs on your own device.</p></div>
-        <div class="feat"><span class="n">06</span><h3>Instant with debrid</h3><p>Real-Debrid, AllDebrid or Premiumize? Paste your Torrentio link in Settings for instant streams.</p></div>
-      </div>
-    </section>
+        <div class="dl-grid reveal" id="dlGrid">
+          <div class="dl-card" id="gAndroid">
+            <div class="dl-card-head">
+              <h3>Android &amp; Android TV</h3>
+              <span class="mono">Android 7.0+</span>
+            </div>
+            <div class="dl-rows">
+              <a class="row" data-asset="arm64" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
+                <div><b>Phones &amp; newer TVs <span class="rec">Recommended</span></b><p>arm64-v8a · Most phones, Google TV, Chromecast</p></div>
+                <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
+              </a>
+              <a class="row" data-asset="armv7" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
+                <div><b>TV boxes &amp; sticks</b><p>armeabi-v7a · 32-bit Android TV boxes</p></div>
+                <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
+              </a>
+              <a class="row" data-asset="universal" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
+                <div><b>Universal APK</b><p>Runs on any Android device</p></div>
+                <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
+              </a>
+            </div>
+          </div>
 
-    <section class="sec" style="padding-top:0">
-      <div class="spot reveal">
-        <div>
-          <span class="mono">03 — Subtitles</span>
-          <h2 style="margin-top:18px">Farsi, done properly.</h2>
-          <ul>
-            <li><span>Found automatically</span><span>OpenSubtitles · SubDL</span></li>
-            <li><span>Matched to your exact video</span><span>Release-aware ranking</span></li>
-            <li><span>Old Persian files repaired</span><span>Old encodings &amp; Arabic letters fixed</span></li>
-            <li><span>Out of sync?</span><span>Shift ±0.5s from the remote</span></li>
-            <li><span>Right-to-left</span><span>Always</span></li>
-          </ul>
+          <div class="dl-card" id="gWin">
+            <div class="dl-card-head">
+              <h3>Windows</h3>
+              <span class="mono">Windows 10 / 11 · x64</span>
+            </div>
+            <div class="dl-rows">
+              <a class="row" data-asset="setup" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
+                <div><b>Installer <span class="rec">Recommended</span></b><p>Adds CineMoy to the Start menu</p></div>
+                <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
+              </a>
+              <a class="row" data-asset="portable" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
+                <div><b>Portable</b><p>No installation — run from any folder or USB</p></div>
+                <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
+              </a>
+            </div>
+          </div>
+
+          <div class="dl-card" id="gMac">
+            <div class="dl-card-head">
+              <h3>macOS</h3>
+              <span class="mono">macOS 11+</span>
+            </div>
+            <div class="dl-rows">
+              <a class="row" data-asset="macArm" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
+                <div><b>Apple Silicon <span class="rec">Recommended</span></b><p>M1, M2, M3 &amp; M4 Macs</p></div>
+                <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
+              </a>
+              <a class="row" data-asset="macIntel" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
+                <div><b>Intel</b><p>Macs with an Intel processor</p></div>
+                <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
+              </a>
+            </div>
+          </div>
+
+          <div class="dl-card" id="gLinux">
+            <div class="dl-card-head">
+              <h3>Linux</h3>
+              <span class="mono">x86_64</span>
+            </div>
+            <div class="dl-rows">
+              <a class="row" data-asset="appimage" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
+                <div><b>AppImage <span class="rec">Recommended</span></b><p>Single executable file for any distro</p></div>
+                <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
+              </a>
+              <a class="row" data-asset="deb" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
+                <div><b>Ubuntu / Debian (.deb)</b><p>Installs CineMoy into your app menu</p></div>
+                <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
+              </a>
+            </div>
+          </div>
         </div>
-        <div class="big" lang="fa">زیرنویس<br><span>فارسی</span></div>
+
+        <p class="after reveal">Already installed? CineMoy checks for updates automatically. All releases on <a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener">GitHub Releases</a>.</p>
       </div>
     </section>
 
-    <section class="sec" id="install" style="padding-top:0">
-      <div class="sec-head reveal">
-        <span class="mono">04 — Install</span>
-        <h2>Two minutes, <em>once.</em></h2>
-      </div>
-      <div class="steps reveal">
-        <div>
-          <h3>Android TV</h3>
-          <ol>
-            <li><span>Install <b>Downloader</b> from the Play Store on your TV.</span></li>
-            <li><span>Allow it to install apps: Settings → Apps → Security → Unknown sources.</span></li>
-            <li><span>In Downloader, open <code>cinemoy.fun</code> and pick your download.</span></li>
-            <li><span>Open CineMoy from your apps.</span></li>
-          </ol>
+    <section class="sec" id="features">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div>
+            <span class="mono">FEATURES</span>
+            <h2>Built for the <em>big screen</em> and beyond.</h2>
+          </div>
         </div>
-        <div>
-          <h3>Windows</h3>
-          <ol>
-            <li><span>Download the <b>Installer</b> and open it.</span></li>
-            <li><span>If SmartScreen appears: More info → Run anyway.</span></li>
-            <li><span>Open CineMoy from the Start menu.</span></li>
-            <li><span>Optional: add a free SubDL key in Settings for more Farsi subtitles.</span></li>
-          </ol>
-        </div>
-        <div>
-          <h3>macOS</h3>
-          <ol>
-            <li><span>Open the <b>.dmg</b> and drag CineMoy into Applications.</span></li>
-            <li><span>The app isn't signed by Apple yet. Open Terminal once and run <code>xattr -cr /Applications/CineMoy.app</code></span></li>
-            <li><span>Open CineMoy from Applications.</span></li>
-          </ol>
-        </div>
-        <div>
-          <h3>Linux</h3>
-          <ol>
-            <li><span><b>AppImage:</b> right-click → Properties → Allow executing as program, then double-click it.</span></li>
-            <li><span><b>Ubuntu / Debian:</b> run <code>sudo apt install ./cinemoy_*.deb</code> in the download folder.</span></li>
-            <li><span>Open CineMoy from your app menu.</span></li>
-          </ol>
+        <div class="feats reveal">
+          <div class="feat"><span class="tag">HDR &amp; DOLBY VISION</span><h3>Tagged &amp; ready</h3><p>HDR10, HDR10+, Dolby Vision, and HLG torrents are clearly tagged and filterable right in the source picker.</p></div>
+          <div class="feat"><span class="tag">SORTING</span><h3>IMDb, Year &amp; A–Z</h3><p>Sort any catalog, search result, or custom watchlist by IMDb rating, release year, or alphabetically without losing your place.</p></div>
+          <div class="feat"><span class="tag">OFFLINE DOWNLOADS</span><h3>Save &amp; watch later</h3><p>Download torrents or Debrid links directly in CineMoy with pause/resume and smooth offline playback.</p></div>
+          <div class="feat"><span class="tag">ANDROID TV</span><h3>Home Screen Quick Access</h3><p>Pin titles to your Android TV Home Screen channel and resume straight from Android TV's Play Next row.</p></div>
+          <div class="feat"><span class="tag">LOW MEMORY</span><h3>Smooth on TV boxes</h3><p>Adaptive ExoPlayer buffers, capped V8 heaps, and sliding-window piece streaming keep 1–2 GB RAM devices responsive.</p></div>
+          <div class="feat"><span class="tag">TV REMOTE + KB</span><h3>Effortless typing</h3><p>Full D-pad spatial navigation plus a built-in English &amp; Persian on-screen TV keyboard for Search and Settings.</p></div>
         </div>
       </div>
     </section>
-  </div>
+
+    <section class="sec">
+      <div class="wrap">
+        <div class="spot reveal">
+          <div>
+            <span class="mono">SUBTITLES</span>
+            <h2>Farsi, done <em>properly.</em></h2>
+            <ul>
+              <li><span>Automatic providers</span><span>OpenSubtitles · SubDL</span></li>
+              <li><span>Release-aware matching</span><span>Same group ranked first</span></li>
+              <li><span>Legacy encoding repair</span><span>Windows-1256 → UTF-8 · ی/ک</span></li>
+              <li><span>Live timing adjustment</span><span>±0.5s sync from your remote</span></li>
+            </ul>
+          </div>
+          <div class="big" lang="fa">زیرنویس<br><span>فارسی خودکار</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="install">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div>
+            <span class="mono">INSTALL</span>
+            <h2>Ready in <em>two minutes.</em></h2>
+          </div>
+        </div>
+        <div class="steps reveal">
+          <div class="step-card">
+            <h3>Android TV</h3>
+            <ol>
+              <li><span>Install <b>Downloader</b> from the Play Store on your TV.</span></li>
+              <li><span>Enable unknown apps in Settings → Apps → Security.</span></li>
+              <li><span>Open <code>cinemoy.fun</code> and download the matching APK.</span></li>
+              <li><span>Open CineMoy and pin favorites to your TV Home row.</span></li>
+            </ol>
+          </div>
+          <div class="step-card">
+            <h3>Windows</h3>
+            <ol>
+              <li><span>Download the <b>Installer</b> or <b>Portable</b> `.exe`.</span></li>
+              <li><span>If SmartScreen prompts, click More info → Run anyway.</span></li>
+              <li><span>Optionally enable LAN sharing in Settings to stream on LG webOS / Samsung Tizen TVs.</span></li>
+            </ol>
+          </div>
+          <div class="step-card">
+            <h3>macOS</h3>
+            <ol>
+              <li><span>Open the <b>.dmg</b> and drag CineMoy to Applications.</span></li>
+              <li><span>Run once in Terminal: <code>xattr -cr /Applications/CineMoy.app</code></span></li>
+              <li><span>Launch CineMoy from Applications.</span></li>
+            </ol>
+          </div>
+          <div class="step-card">
+            <h3>Linux</h3>
+            <ol>
+              <li><span><b>AppImage:</b> allow executing as program, then double-click.</span></li>
+              <li><span><b>Ubuntu / Debian:</b> run <code>sudo apt install ./cinemoy_*.deb</code></span></li>
+              <li><span>Launch CineMoy from your applications menu.</span></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <footer>
-    <div class="wrap">
-      <div class="foot">
-        <p>CineMoy doesn't host any videos; it finds streams from third-party sources. What you watch is your responsibility — only watch content you have the right to access in your country.</p>
-        <nav><a href="https://github.com/SaeedMoy/CineMoy" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener">Releases</a><a href="#download">Download</a></nav>
-      </div>
-      <div class="wordmark" aria-hidden="true">Cine<i>Moy</i></div>
+    <div class="wrap foot">
+      <p>CineMoy doesn't host any videos; it finds streams from third-party sources. Only watch content you have the right to access in your country.</p>
+      <nav>
+        <a href="https://github.com/SaeedMoy/CineMoy" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="#download">Download</a>
+      </nav>
     </div>
   </footer>
 
   <script>
-    // Download links come from the latest GitHub release (fallback: the releases page).
     const REPO = 'SaeedMoy/CineMoy';
     const ua = navigator.userAgent;
-    // iPads report a Mac user agent but have touch; CineMoy has no iOS app.
     const OS = /Android/i.test(ua) ? 'android'
       : /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? ''
       : /Windows/i.test(ua) ? 'windows'
@@ -424,13 +785,12 @@
     const mb = n => Math.round(n / 1048576) + ' MB';
     const $ = s => document.querySelector(s);
 
-    // The visitor's own platform first, with its recommended file marked.
     const mine = PLATFORM[OS];
     if (mine) {
-      $('.dl').prepend($(mine.group));
+      $('#dlGrid').prepend($(mine.group));
+      $(mine.group).classList.add('mine');
       $(`[data-asset="${mine.asset}"]`).classList.add('recommended');
     }
-    // Chrome and Edge can tell an Intel Mac from Apple Silicon; Safari can't (Apple Silicon is the default).
     const intelMac = OS === 'mac' && navigator.userAgentData?.getHighEntropyValues
       ? navigator.userAgentData.getHighEntropyValues(['architecture']).then(v => v.architecture === 'x86').catch(() => false)
       : Promise.resolve(false);
@@ -439,7 +799,7 @@
       mine.asset = 'macIntel';
       $('[data-asset="macArm"]').classList.remove('recommended');
       $('[data-asset="macIntel"]').classList.add('recommended');
-      $('#gMac > div:last-child').prepend($('[data-asset="macIntel"]'));
+      $('#gMac .dl-rows').prepend($('[data-asset="macIntel"]'));
     });
 
     Promise.all([fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then(r => (r.ok ? r.json() : Promise.reject(r.status))), intelMac])
@@ -459,11 +819,10 @@
           $('#heroLabel').textContent = `Download for ${mine.name}`;
           $('#heroMeta').textContent = `v${version} · ${mb(hero.size)}`;
         }
-        $('#verLine').textContent = `Version ${version}, ` + new Date(rel.published_at).toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' });
+        $('#verLine').textContent = `Version ${version} · ` + new Date(rel.published_at).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
       })
       .catch(() => {});
 
-    // The screen: subtitles change like a film is playing.
     const lines = [
       'قطار ساعت نه حرکت می‌کنه.',
       'فکر می‌کنی هنوز وقت داریم؟',
@@ -472,22 +831,16 @@
       'فردا صبح، قبل از طلوع.',
     ];
     let i = 0, secs = 1 * 3600 + 12 * 60 + 44;
-    const total = 2 * 3600 + 69;
     const tc = s => [s / 3600 | 0, (s / 60 | 0) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setInterval(() => {
-      secs++;
-      $('#tc').textContent = tc(secs);
-      $('#prog').style.width = (secs / total * 100).toFixed(2) + '%';
-    }, 1000);
+    setInterval(() => { secs++; $('#tc').textContent = tc(secs); }, 1000);
     if (!reduce) setInterval(() => {
       const sub = $('#sub');
       sub.classList.add('out');
-      setTimeout(() => { i = (i + 1) % lines.length; sub.textContent = lines[i]; sub.classList.remove('out'); }, 380);
+      setTimeout(() => { i = (i + 1) % lines.length; sub.textContent = lines[i]; sub.classList.remove('out'); }, 300);
     }, 3400);
 
-    // Gentle reveal on scroll.
-    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .1 });
     document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   </script>
 </body>
