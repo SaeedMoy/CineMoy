@@ -258,7 +258,7 @@ function poster(m) {
   </a>`;
 }
 const skeletonRow = n => Array.from({ length: n }, () => '<div class="tile skeleton"></div>').join('');
-const skeletonGrid = n => `<div class="grid">${Array.from({ length: n }, () => '<div class="poster-art skeleton"></div>').join('')}</div>`;
+const skeletonGrid = n => `<div class="grid skeleton-grid">${Array.from({ length: n }, () => '<div class="poster-art skeleton"></div>').join('')}</div>`;
 
 // ---- shared sorting helpers (Browse, Search, My List)
 const parseYear = y => {
@@ -470,7 +470,7 @@ async function browse(type, list, genre) {
     items = items.concat(fresh);
     const gridWrap = $('#grid');
     if (!gridWrap) return 0;
-    let gridEl = gridWrap.querySelector('.grid');
+    let gridEl = gridWrap.querySelector('.grid:not(.skeleton-grid)');
     if (!gridEl) {
       const sorted = sortItems(items, sort, defaultOrder);
       gridWrap.innerHTML = `<div class="grid">${sorted.map(poster).join('')}</div>
