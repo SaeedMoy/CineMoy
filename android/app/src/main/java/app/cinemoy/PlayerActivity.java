@@ -81,6 +81,7 @@ public class PlayerActivity extends Activity {
     private PlayerView view;
     private SubtitleView subsView;
     private View topBar;
+    private View topScrim;
     private TextView titleView;
     private TextView statusView;
     private String statusUrl;
@@ -109,6 +110,7 @@ public class PlayerActivity extends Activity {
         view = findViewById(R.id.player);
         subsView = findViewById(R.id.subs);
         topBar = findViewById(R.id.topBar);
+        topScrim = findViewById(R.id.topScrim);
         titleView = findViewById(R.id.title);
         statusView = findViewById(R.id.status);
         goFullscreen();
@@ -189,6 +191,7 @@ public class PlayerActivity extends Activity {
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
             titleView.setVisibility(visibility);
             topBar.setVisibility(visibility);
+            topScrim.setVisibility(visibility);
             updateStatusVisibility();
         });
         styleSubtitles(view.getSubtitleView());
@@ -322,7 +325,7 @@ public class PlayerActivity extends Activity {
             Toast.makeText(this, "No subtitles found for this video", Toast.LENGTH_LONG).show();
             return;
         }
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Subtitles")
                 .setSingleChoiceItems(labels.toArray(new String[0]), checked, (d, which) -> {
                     actions.get(which).run();
@@ -442,7 +445,7 @@ public class PlayerActivity extends Activity {
         row.addView(earlier);
         row.addView(value);
         row.addView(later);
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Subtitle sync")
                 .setMessage("If the text comes before the voices, press “later”. If it comes after, press “earlier”.")
                 .setView(row)
@@ -530,7 +533,7 @@ public class PlayerActivity extends Activity {
                 || error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
                 ? "This source could not be loaded (too few peers?). Try another source."
                 : "Playback failed: " + error.getErrorCodeName();
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("CineMoy")
                 .setMessage(msg)
                 .setPositiveButton("Close", (d, w) -> finish())

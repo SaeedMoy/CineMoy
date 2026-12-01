@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
+import android.os.Environment;
 import android.util.Log;
 
 import java.io.File;
@@ -66,7 +67,10 @@ public final class NodeEngine {
                 args.add(new File(project, "server/index.mjs").getAbsolutePath());
                 args.add("--port=" + PORT);
                 args.add("--host=127.0.0.1");
+                File dlExt = app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                File dlDir = dlExt != null ? dlExt : new File(app.getFilesDir(), "downloads");
                 args.add("--cache-dir=" + new File(app.getCacheDir(), "torrents").getAbsolutePath());
+                args.add("--download-dir=" + dlDir.getAbsolutePath());
                 args.add("--low-mem=" + (lowRam ? "1" : "0"));
                 args.add("--mem-mb=" + totalMb);
                 int code = startNode(args.toArray(new String[0]));

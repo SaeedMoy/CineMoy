@@ -3,22 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0c0b10">
+  <meta name="theme-color" content="#0b0a09">
   <title>CineMoy</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
+  <aside id="sidebar" aria-label="Quick navigation">
+    <a class="side-logo" href="#/" tabindex="-1" aria-label="CineMoy home"><img src="logo.svg" alt=""></a>
+    <div class="side-nav">
+      <a class="side-btn focusable" href="#/" data-tab="home" tabindex="0" title="Home" aria-label="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg>
+      </a>
+      <a class="side-btn focusable" href="#/movies" data-tab="movie" tabindex="0" title="Movies" aria-label="Movies">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg>
+      </a>
+      <a class="side-btn focusable" href="#/series" data-tab="series" tabindex="0" title="Series" aria-label="Series">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+      </a>
+      <a class="side-btn focusable" href="#/library" data-tab="library" tabindex="0" title="My List" aria-label="My List">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8z"/></svg>
+      </a>
+      <a class="side-btn focusable" href="#/downloads" data-tab="downloads" tabindex="0" title="Downloads" aria-label="Downloads">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M4 18.5h16"/></svg>
+        <span class="side-dot" id="dlDot" hidden></span>
+      </a>
+    </div>
+    <button id="sideSettingsBtn" class="side-btn side-bottom focusable" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </aside>
+
   <header id="topbar">
-    <a class="brand" href="#/" tabindex="-1" aria-label="CineMoy home"><img src="logo.svg" alt=""><span>Cine<b>Moy</b></span></a>
+    <a class="brand" href="#/" tabindex="-1" aria-label="CineMoy home"><span>Cine<b>Moy</b></span></a>
     <nav>
       <a class="tab focusable" href="#/" data-tab="home" tabindex="0">Home</a>
       <a class="tab focusable" href="#/movies" data-tab="movie" tabindex="0">Movies</a>
       <a class="tab focusable" href="#/series" data-tab="series" tabindex="0">Series</a>
+      <a class="tab focusable" href="#/browse/movie/top/Animation" data-tab="animation" tabindex="0">Animations</a>
       <a class="tab focusable" href="#/library" data-tab="library" tabindex="0">My List</a>
+      <a class="tab focusable" href="#/downloads" data-tab="downloads" tabindex="0">Downloads</a>
     </nav>
     <form id="searchForm" role="search">
       <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -37,31 +64,45 @@
 
   <main id="view"></main>
 
-  <!-- Player overlay -->
+  <!-- Modernized Web / TV Player overlay -->
   <section id="player" hidden>
     <video id="video" playsinline preload="auto"></video>
     <div id="subOverlay" aria-live="off"></div>
-    <div id="loading" hidden><div class="spinner"></div><div id="loadingText">Connecting to peers…</div></div>
+    <div id="loading" hidden>
+      <div class="spinner"></div>
+      <div id="loadingText">Connecting to peers…</div>
+    </div>
     <div id="controls">
       <div class="ctl-top">
-        <button class="icon-btn focusable" id="pBack" aria-label="Back">←</button>
-        <div id="pTitle"></div>
+        <button class="ctl-pill focusable" id="pBack" aria-label="Back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        </button>
+        <div class="ctl-title-wrap">
+          <div id="pTitle"></div>
+          <div id="pSubTitle"></div>
+        </div>
         <div id="pStats"></div>
       </div>
       <div class="ctl-bottom">
-        <div id="seek" class="focusable" tabindex="0" role="slider" aria-label="Seek">
-          <div id="seekBuf"></div><div id="seekFill"></div><div id="seekThumb"></div>
-        </div>
-        <div class="ctl-row">
-          <button class="icon-btn focusable" id="pPlay" aria-label="Play/Pause">▶</button>
-          <button class="icon-btn focusable" id="pRew" aria-label="Back 10 seconds">⟲10</button>
-          <button class="icon-btn focusable" id="pFwd" aria-label="Forward 10 seconds">10⟳</button>
-          <span id="pTime">0:00 / 0:00</span>
-          <span class="spacer"></span>
-          <button class="pill focusable" id="pNext" hidden>Next episode ⏭</button>
-          <button class="pill focusable" id="pAudio" hidden>Audio</button>
-          <button class="pill focusable" id="pSubs">Subtitles</button>
-          <button class="icon-btn focusable" id="pFull" aria-label="Fullscreen">⛶</button>
+        <div class="ctl-dock">
+          <div id="seek" class="focusable" tabindex="0" role="slider" aria-label="Seek">
+            <div id="seekBuf"></div><div id="seekFill"></div><div id="seekThumb"></div>
+          </div>
+          <div class="ctl-row">
+            <button class="ctl-play focusable" id="pPlay" aria-label="Play/Pause">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button class="ctl-pill focusable" id="pRew" aria-label="Back 10 seconds">−10s</button>
+            <button class="ctl-pill focusable" id="pFwd" aria-label="Forward 10 seconds">+10s</button>
+            <span id="pTime">0:00 / 0:00</span>
+            <span class="spacer"></span>
+            <button class="ctl-pill primary focusable" id="pNext" hidden>Next ⏭</button>
+            <button class="ctl-pill focusable" id="pAudio" hidden>Audio</button>
+            <button class="ctl-pill focusable" id="pSubs">Subtitles</button>
+            <button class="ctl-pill focusable" id="pFull" aria-label="Fullscreen">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -74,6 +115,6 @@
   <dialog id="tvkb" aria-labelledby="tvkbTitle"></dialog>
   <div id="toast" hidden role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=9" type="module"></script>
+  <script src="app.js?v=10" type="module"></script>
 </body>
 </html>

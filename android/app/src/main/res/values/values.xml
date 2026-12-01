@@ -2,13 +2,15 @@
 <resources>
     <string name="app_name">CineMoy</string>
 
-    <color name="bg">#110C1B</color>
+    <color name="bg">#0B0A09</color>
+    <color name="surface">#161412</color>
     <color name="violet">#2A1745</color>
-    <color name="coral">#FF6F61</color>
+    <color name="amber">#E59A32</color>
+    <color name="coral">#E59A32</color>
 
     <style name="Theme.CineMoy" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">@color/coral</item>
+        <item name="android:colorAccent">@color/amber</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
     </style>
@@ -27,9 +29,10 @@
         <item name="android:paddingStart">18dp</item>
         <item name="android:paddingEnd">18dp</item>
         <item name="android:background">@drawable/player_button</item>
-        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textColor">#F6F4F0</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
         <item name="android:focusable">true</item>
         <item name="android:stateListAnimator">@null</item>
     </style>

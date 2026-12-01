@@ -10,6 +10,7 @@ import * as addons from './addons.js';
 import * as subs from './subtitles.js';
 import * as torrent from './torrent.js';
 import * as ffmpeg from './transcode.js';
+import * as downloads from './downloads.js';
 import { options } from './options.js';
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -37,7 +38,13 @@ const wrap = fn => (req, res) => Promise.resolve(fn(req, res)).catch(e => {
 export function createApp(ctx) {
   const app = express();
   app.disable('x-powered-by');
-  app.use((req, res, next) => { res.setHeader('Access-Control-Allow-Origin', '*'); next(); });
+  app.use((req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
 
   const sourceUrl = q => {
     if (q.ref) {
@@ -111,6 +118,17 @@ export function createApp(ctx) {
 
   app.get('/stream/:hash/:idx', torrent.streamHandler);
   app.head('/stream/:hash/:idx', torrent.streamHandler);
+
+  app.get('/api/downloads', (req, res) => res.json(downloads.list()));
+  app.post('/api/downloads', express.json({ limit: '64kb' }), wrap(async (req, res) => {
+    res.json(downloads.start(req.body, ref => directLinks.get(ref)));
+  }));
+  app.post('/api/downloads/:id/pause', wrap(async (req, res) => res.json(downloads.pause(req.params.id))));
+  app.post('/api/downloads/:id/resume', wrap(async (req, res) => res.json(downloads.resume(req.params.id, ref => directLinks.get(ref)))));
+  app.delete('/api/downloads/:id', (req, res) => res.json({ ok: downloads.remove(req.params.id) }));
+  app.get('/api/downloads/:id/stream', (req, res) => downloads.streamLocal(req.params.id, req, res, false));
+  app.head('/api/downloads/:id/stream', (req, res) => downloads.streamLocal(req.params.id, req, res, false));
+  app.get('/api/downloads/:id/file', (req, res) => downloads.streamLocal(req.params.id, req, res, true));
 
   app.use(express.static(WEB_DIR)); // ETag revalidation, so app updates show up immediately
   return app;

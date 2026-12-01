@@ -7,6 +7,7 @@ const fmtTime = s => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
 const fmtSpeed = b => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB/s' : Math.round(b / 1024) + ' KB/s');
+const fmtBytes = b => (!b ? '0 MB' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(0) + ' MB');
 
 // ---------------------------------------------------------------- storage
 const store = {
@@ -46,6 +47,12 @@ const ICON = {
   check: svg('m5 12.5 4.5 4.5L19 7.5'),
   x: svg('M6 6l12 12M18 6 6 18'),
   plus: svg('M12 5v14M5 12h14'),
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>',
+  download: svg('M12 4v11m0 0-4-4m4 4 4-4M4 18.5h16'),
+  tv: svg('M3 6h18v11H3zM8 21h8M12 17v4'),
+  chevLeft: svg('m15 6-6 6 6 6'),
+  chevRight: svg('m9 6 6 6-6 6'),
   kb: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8"/></svg>',
 };
 
@@ -220,10 +227,10 @@ const SHELVES = {
 };
 
 function setTab(tab) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('.tab, .side-btn[data-tab]').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
 }
 
-// Landscape tile (rows). `key` lets focus/hover update the hero banner.
+// Portrait shelf card. `key` lets focus/hover update the hero banner.
 const heroItems = new Map();
 function rememberHeroItem(key, m) {
   heroItems.set(key, m);
@@ -233,13 +240,11 @@ function tile(m, prog) {
   const key = `${m.type}:${m.id}`;
   rememberHeroItem(key, m);
   const pct = prog?.dur ? Math.min(100, (prog.pos / prog.dur) * 100) : 0;
-  const img = m.background || m.poster;
-  const sub = prog?.season ? `S${prog.season} · E${prog.episode}` : [m.year, m.rating && `★ ${m.rating}`].filter(Boolean).join(' · ');
+  const img = m.poster || m.background;
+  const sub = prog?.season ? `S${prog.season} · E${prog.episode}` : (m.year || '');
   return `<a class="tile focusable" tabindex="0" href="${titleHref(m, prog?.videoId)}" data-key="${esc(key)}">
-    <div class="tile-art">${img ? lazyImg(img) : ''}</div>
+    <div class="tile-art">${img ? lazyImg(img) : ''}${ratingBadge(m)}${favMark(m)}${pct ? `<div class="tile-prog"><i style="width:${pct}%"></i></div>` : ''}</div>
     <div class="tile-cap"><span>${esc(m.name)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
-    ${favMark(m)}
-    ${pct ? `<div class="tile-prog"><i style="width:${pct}%"></i></div>` : ''}
   </a>`;
 }
 // Images fade in when they arrive instead of popping in.
@@ -322,11 +327,13 @@ function reorderDomNodes(container, orderedKeys, modeLabel) {
 }
 
 // ---- hero banner (crossfades between two layers)
-let heroLayer = 0, heroTimer, heroKey;
+let heroLayer = 0, heroTimer, heroKey, heroList = [], heroIdx = 0;
 function setHero(m, immediate) {
   const hero = $('#hero');
   if (!hero || !m) return;
   const key = `${m.type}:${m.id}`;
+  const idx = heroList.findIndex(x => `${x.type}:${x.id}` === key);
+  if (idx >= 0) heroIdx = idx;
   if (key === heroKey) return;
   clearTimeout(heroTimer);
   heroTimer = setTimeout(() => {
@@ -340,17 +347,36 @@ function setHero(m, immediate) {
     if (src) { next.onload = show; next.onerror = show; next.src = src; } else { next.removeAttribute('src'); show(); }
     const info = hero.querySelector('.hero-info');
     info.classList.remove('in');
-    void info.offsetWidth; // restart the fade-in animation
+    void info.offsetWidth;
+    const fav = library.isFav(m);
+    const eyebrow = m.pos ? 'Continue Watching' : (m.type === 'series' ? 'Featured Series' : 'Featured Movie');
     info.innerHTML = `
+      <div class="hero-eyebrow"><i></i>${esc(eyebrow)}${m.rating ? ` · ★ ${esc(m.rating)}` : ''}</div>
       ${m.logo ? `<img class="hero-logo" src="${esc(m.logo)}" alt="${esc(m.name)}" onerror="this.outerHTML='<h1>'+this.alt.replace(/</g,'&lt;')+'</h1>'">` : `<h1>${esc(m.name)}</h1>`}
       <div class="meta-line">${metaLine(m)}</div>
-      <p class="hero-desc">${esc(m.description || '')}</p>`;
+      <p class="hero-desc">${esc(m.description || '')}</p>
+      <div class="hero-cta">
+        <a class="watch-btn focusable" href="${titleHref(m, m.videoId)}">${ICON.play}<span>${m.pos ? 'Resume' : 'Watch Now'}</span></a>
+        <button type="button" class="hero-square focusable ${fav ? 'on' : ''}" id="heroFav" aria-label="${fav ? 'Remove from Favorites' : 'Add to Favorites'}" title="${fav ? 'Favorited' : 'Add to Favorites'}">${fav ? ICON.check : ICON.plus}</button>
+      </div>`;
     info.classList.add('in');
-  }, immediate ? 0 : 140);
+    const favBtn = $('#heroFav');
+    if (favBtn) favBtn.onclick = () => {
+      const on = library.toggle('fav', m);
+      favBtn.classList.toggle('on', on);
+      favBtn.innerHTML = on ? ICON.check : ICON.plus;
+      toast(on ? 'Added to Favorites' : 'Removed from Favorites', 1800);
+      syncTvHomeChannels();
+    };
+  }, immediate ? 0 : 120);
 }
 const heroMarkup = `<section class="hero" id="hero" aria-live="polite">
     <img class="hero-bg" alt=""><img class="hero-bg" alt="">
     <div class="hero-info"></div>
+    <div class="hero-pager">
+      <button type="button" class="focusable" id="heroPrev" aria-label="Previous featured title">${ICON.chevLeft}</button>
+      <button type="button" class="focusable" id="heroNext" aria-label="Next featured title">${ICON.chevRight}</button>
+    </div>
   </section>`;
 
 // Resting on a title for a moment fetches its page (and a movie's sources) ahead of the click.
@@ -397,9 +423,17 @@ async function shelves(tab) {
     </div></div>`);
   const rows = $('#rows');
   bindHero(rows);
+  heroList = [...cont, ...(mine[0]?.items || [])].slice(0, 16);
   const first = cont[0] || mine[0]?.items[0];
   if (first) setHero(first, true);
   if (memo) { jump(rows, memo.rowsY); scrollTo(0, memo.y); restoreIn(rows, memo); }
+  const stepHero = delta => {
+    if (!heroList.length) return;
+    heroIdx = (heroIdx + delta + heroList.length) % heroList.length;
+    setHero(heroList[heroIdx], true);
+  };
+  if ($('#heroPrev')) $('#heroPrev').onclick = () => stepHero(-1);
+  if ($('#heroNext')) $('#heroNext').onclick = () => stepHero(1);
 
   // Shelves load as they come near the screen: the first rows are not slowed down by the rest.
   let heroSet = !!first;
@@ -410,6 +444,10 @@ async function shelves(tab) {
       if (!row.isConnected) return;
       if (!items.length) return row.closest('.shelf').remove();
       row.innerHTML = items.map(m => tile(m)).join('') + seeAllTile(list[i].href, list[i].title);
+      if (i === 0) {
+        if (!heroList.length) heroList = items.slice(0, 12);
+        if (tab === 'home') syncTvHomeChannels(items);
+      }
       if (!heroSet) { heroSet = true; setHero(items[0], true); }
       if (memo) restoreIn(row.closest('.shelf'), memo);
       else if (i === 0 && document.activeElement === document.body) row.querySelector('.tile')?.focus({ preventScroll: true });
@@ -431,7 +469,7 @@ async function shelves(tab) {
 // ---- grid page ("See all")
 const GRID_SORT_MODES = ['default', 'rating-desc', 'year-desc', 'year-asc', 'name-asc', 'name-desc'];
 async function browse(type, list, genre) {
-  setTab(type);
+  setTab(list === 'top' && genre === 'Animation' ? 'animation' : type);
   const labelMap = { year: `New ${type === 'movie' ? 'movies' : 'series'} of ${genre || YEAR}`, imdbRating: `Top rated ${genre ? genre + ' ' : ''}${type === 'movie' ? 'movies' : 'series'} (IMDb)` };
   const title = labelMap[list] || `${genre || 'Popular'} ${type === 'movie' ? 'movies' : 'series'}`;
   const memo = navMemory.get(hashKey());
@@ -707,25 +745,202 @@ function openListPicker(meta, onChange) {
   (d.querySelector('.opt') || $('#pickName')).focus();
 }
 
+// ---------------------------------------------------------------- Android TV Quick Access Channels & Downloads
+function syncTvHomeChannels(popularItems = []) {
+  try {
+    if (!window.CineMoyAndroid?.syncTvChannel) return;
+    const pinned = store.get('tvPinned', []);
+    const favs = library.get('fav')?.items || [];
+    const seen = new Set();
+    const channelItems = [];
+    for (const m of [...pinned, ...favs, ...popularItems]) {
+      if (!m?.id) continue;
+      const k = `${m.type}:${m.id}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      channelItems.push(brief(m));
+      if (channelItems.length >= 20) break;
+    }
+    const watchNext = Object.values(progress.all()).sort((a, b) => b.updated - a.updated).slice(0, 12);
+    window.CineMoyAndroid.syncTvChannel(JSON.stringify({ channel: channelItems, watchNext }));
+  } catch { /* non-TV or older Android */ }
+}
+
+const isTvPinned = m => store.get('tvPinned', []).some(x => x.type === m.type && x.id === m.id);
+function toggleTvPin(meta) {
+  const list = store.get('tvPinned', []);
+  const idx = list.findIndex(x => x.type === meta.type && x.id === meta.id);
+  let added = false;
+  if (idx >= 0) list.splice(idx, 1);
+  else { list.unshift(brief(meta)); added = true; }
+  store.set('tvPinned', list.slice(0, 20));
+  if (added && window.CineMoyAndroid?.addToTvHome) {
+    window.CineMoyAndroid.addToTvHome(JSON.stringify(brief(meta)));
+  } else {
+    syncTvHomeChannels();
+  }
+  toast(added ? 'Added to TV Home quick access' : 'Removed from TV Home quick access', 2200);
+}
+
+async function refreshDlBadge() {
+  const dot = $('#dlDot');
+  if (!dot) return;
+  try {
+    const list = await getJSON('/api/downloads');
+    dot.hidden = !list.some(d => d.state === 'downloading' || d.state === 'connecting');
+  } catch { dot.hidden = true; }
+}
+
+async function startDownload(meta, video, stream) {
+  try {
+    const body = {
+      infoHash: stream.infoHash || '',
+      fileIdx: stream.fileIdx ?? null,
+      season: video?.season || 0,
+      episode: video?.episode || 0,
+      trackers: (stream.trackers || []).slice(0, 8),
+      ref: stream.ref || '',
+      url: stream.url || '',
+      title: meta.name,
+      subtitle: video ? `S${video.season} · E${video.episode}${video.title ? ' · ' + video.title : ''}` : String(meta.year || ''),
+      type: meta.type,
+      imdbId: meta.id,
+      videoId: video ? video.id : meta.id,
+      poster: meta.poster || '',
+      background: meta.background || '',
+      year: meta.year || '',
+      rating: meta.rating || '',
+      filename: stream.filename || stream.release || '',
+    };
+    const r = await fetch(api('/api/downloads'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    toast(`Downloading “${meta.name}”`, 2600);
+    refreshDlBadge();
+  } catch (e) {
+    toast('Download failed: ' + e.message, 4500);
+  }
+}
+
+let dlTimer = null;
+async function downloadsPage() {
+  setTab('downloads');
+  clearInterval(dlTimer);
+  setPage('downloads', `<div class="page">
+    <div class="page-head"><h1 class="page-title">Downloads</h1></div>
+    <div id="dlList"><div class="skeleton" style="height:5.5rem"></div></div></div>`);
+
+  const render = async () => {
+    if (view.dataset.page !== 'downloads') { clearInterval(dlTimer); return; }
+    try {
+      const list = await getJSON('/api/downloads');
+      const box = $('#dlList');
+      if (!box) return;
+      const dot = $('#dlDot');
+      if (dot) dot.hidden = !list.some(d => d.state === 'downloading' || d.state === 'connecting');
+      if (!list.length) {
+        box.innerHTML = `<div class="lib-empty">${ICON.download}
+          <h2>No downloads yet</h2>
+          <p>Open any movie or series and click the download icon next to a source to save it for offline playback.</p>
+          <a class="pill primary focusable" href="#/">Browse titles</a></div>`;
+        return;
+      }
+      const focusedKey = document.activeElement?.dataset?.dlAct && `${document.activeElement.dataset.dlAct}:${document.activeElement.dataset.id}`;
+      box.innerHTML = `<div class="dl-list">${list.map(d => {
+        const pct = Math.round((d.progress || 0) * 100);
+        const stateLabel = d.state === 'completed' ? `Ready offline · ${fmtBytes(d.totalBytes || d.downloaded)}`
+          : d.state === 'downloading' ? `${pct}% · ${fmtSpeed(d.speed)} · ${fmtBytes(d.downloaded)} / ${fmtBytes(d.totalBytes)}`
+          : d.state === 'connecting' ? 'Connecting to peers…'
+          : d.state === 'error' ? `Error: ${d.error || 'Failed'}`
+          : `Paused · ${pct}% · ${fmtBytes(d.downloaded)} / ${fmtBytes(d.totalBytes)}`;
+        return `<div class="dl-card" data-dl="${esc(d.id)}">
+          <div class="dl-art">${d.poster ? lazyImg(d.poster) : ''}</div>
+          <div class="dl-info">
+            <div class="dl-title">${esc(d.title)}${d.subtitle ? ` <span class="muted" style="font-weight:400">· ${esc(d.subtitle)}</span>` : ''}</div>
+            <div class="dl-sub">${esc(stateLabel)}</div>
+            ${d.state !== 'completed' ? `<div class="dl-bar"><i style="width:${pct}%"></i></div>` : ''}
+          </div>
+          <div class="dl-acts">
+            ${d.state === 'completed' ? `<button class="pill primary focusable" data-dl-act="play" data-id="${esc(d.id)}">▶ Play</button>
+              <a class="pill focusable" href="${esc(api(`/api/downloads/${d.id}/file`))}" download>Save file</a>`
+              : (d.state === 'downloading' || d.state === 'connecting')
+                ? `<button class="pill focusable" data-dl-act="pause" data-id="${esc(d.id)}">Pause</button>`
+                : `<button class="pill primary focusable" data-dl-act="resume" data-id="${esc(d.id)}">Resume</button>`}
+            <button class="pill danger focusable" data-dl-act="del" data-id="${esc(d.id)}">Delete</button>
+          </div>
+        </div>`;
+      }).join('')}</div>`;
+
+      box.querySelectorAll('[data-dl-act]').forEach(b => b.onclick = async () => {
+        const id = b.dataset.id, act = b.dataset.dlAct;
+        const item = list.find(x => x.id === id);
+        if (act === 'play' && item) {
+          return player.open({
+            meta: { id: item.imdbId || item.id, type: item.type || 'movie', name: item.title, poster: item.poster, background: item.background, year: item.year, rating: item.rating, videos: [] },
+            video: item.season ? { id: item.videoId, season: item.season, episode: item.episode, title: '' } : null,
+            stream: { url: api(`/api/downloads/${item.id}/stream`), release: item.fileName, filename: item.fileName, localDownload: true },
+            resumeAt: 0,
+          });
+        }
+        if (act === 'pause') await fetch(api(`/api/downloads/${id}/pause`), { method: 'POST' });
+        else if (act === 'resume') await fetch(api(`/api/downloads/${id}/resume`), { method: 'POST' });
+        else if (act === 'del') { await fetch(api(`/api/downloads/${id}`), { method: 'DELETE' }); toast('Download removed', 2000); }
+        render();
+      });
+      if (focusedKey) {
+        const [a, i] = focusedKey.split(':');
+        box.querySelector(`[data-dl-act="${CSS.escape(a)}"][data-id="${CSS.escape(i)}"]`)?.focus();
+      }
+    } catch (e) {
+      if ($('#dlList')) $('#dlList').innerHTML = `<div class="error">Could not load downloads: ${esc(e.message)}</div>`;
+    }
+  };
+  await render();
+  dlTimer = setInterval(render, 1500);
+}
+
 function renderLibActions(meta) {
   const box = $('#libActions');
   if (!box) return;
   const fav = library.isFav(meta), lists = library.listsWith(meta);
+  const showTvPin = !!window.CineMoyAndroid?.isAndroidTv?.();
+  const pinned = showTvPin && isTvPinned(meta);
   box.innerHTML = `
     <button class="pill ghost lib-btn focusable ${fav ? 'on' : ''}" id="favBtn" aria-pressed="${fav}">${ICON.heart}<span>${fav ? 'Favorited' : 'Favorite'}</span></button>
-    <button class="pill ghost lib-btn focusable ${lists.length ? 'on' : ''}" id="listBtn">${ICON.bookmark}<span>${lists.length === 1 ? esc(lists[0].name) : lists.length ? `In ${lists.length} lists` : 'Add to list'}</span></button>`;
+    <button class="pill ghost lib-btn focusable ${lists.length ? 'on' : ''}" id="listBtn">${ICON.bookmark}<span>${lists.length === 1 ? esc(lists[0].name) : lists.length ? `In ${lists.length} lists` : 'Add to list'}</span></button>
+    ${showTvPin ? `<button class="pill ghost lib-btn focusable ${pinned ? 'on' : ''}" id="tvHomeBtn" aria-pressed="${pinned}">${ICON.tv}<span>${pinned ? 'On TV Home' : 'Add to TV Home'}</span></button>` : ''}`;
   $('#favBtn').onclick = () => {
     const on = library.toggle('fav', meta);
     toast(on ? 'Added to Favorites' : 'Removed from Favorites', 1800);
     renderLibActions(meta);
     $('#favBtn').classList.add('just');
     $('#favBtn').focus();
+    syncTvHomeChannels();
   };
   $('#listBtn').onclick = () => openListPicker(meta, () => renderLibActions(meta));
+  if ($('#tvHomeBtn')) $('#tvHomeBtn').onclick = () => {
+    toggleTvPin(meta);
+    renderLibActions(meta);
+    $('#tvHomeBtn').focus();
+  };
 }
 
 const FARSI_AUDIO = /🇮🇷|farsi|persian|dubbed[ ._-]?fa|دوبله/i;
 const HARD_CODEC = /x265|hevc|h\.?265|10[ .-]?bit|\bdts\b|truehd|atmos|\bac-?3\b|\bddp?\s?5|\beac3\b/i;
+const DV_RE = /\b(dolby[ ._-]?vision|dovi|dv)\b/i;
+const HDR_RE = /\b(hdr10\+|hdr10plus|hdr10|hdr|hlg)\b/i;
+function hdrLabel(s) {
+  const text = `${s.release || ''} ${s.filename || ''} ${s.quality || ''}`;
+  const dv = DV_RE.test(text);
+  const h = text.match(HDR_RE)?.[1]?.toUpperCase().replace('HDR10PLUS', 'HDR10+');
+  if (dv && h) return `DV · ${h}`;
+  if (dv) return 'Dolby Vision';
+  return h || '';
+}
 
 const FOREIGN_DUB = /[Ѐ-ӿ]|\b(dub|mvo|avo|rus|ukr|ita|esp|spa|lat|latino|castellano|french|vff|truefrench|hindi|tamil|telugu|multi|dual)\b/i;
 const qOf = s => (/4k|2160/i.test(s.quality + s.name) ? '4K' : /1080/.test(s.quality + s.name) ? '1080p' : /720/.test(s.quality + s.name) ? '720p' : 'SD');
@@ -853,29 +1068,38 @@ async function loadSources(meta, video) {
   const best = pickBest(list, { same: resume?.src });
   const facts = [qOf(best), best.size, best.infoHash ? `👤 ${best.seeders}` : '⚡ Debrid'].filter(Boolean).map(esc).join(' · ');
   actions.innerHTML = `<button class="pill primary play-btn focusable" id="playBest">▶ ${resume ? `Resume${epLabel} · ${fmtTime(resume.pos)}` : `Play${epLabel}`}</button>
+    <button class="pill ghost lib-btn focusable" id="dlBest">${ICON.download}<span>Download</span></button>
     <span class="play-src">${facts}</span>`;
   $('#playBest').onclick = () => player.open({ meta, video, stream: best });
+  $('#dlBest').onclick = () => startDownload(meta, video, best);
   // On a TV nothing is focused after navigation: start on the Play button.
   if (!view.contains(document.activeElement) || document.activeElement === document.body) $('#playBest').focus();
 
-  const qualities = ['All', ...['4K', '1080p', '720p', 'SD'].filter(q => list.some(s => qOf(s) === q))];
+  const hasHdr = list.some(s => !!hdrLabel(s));
+  const qualities = ['All', ...['4K', '1080p', '720p', 'SD'].filter(q => list.some(s => qOf(s) === q)), ...(hasHdr ? ['HDR'] : [])];
   let filter = 'All';
   const render = () => {
-    const shown = list.filter(s => filter === 'All' || qOf(s) === filter);
-    box.innerHTML = shown.map((s, i) => {
+    const shown = list.filter(s => filter === 'All' || (filter === 'HDR' ? !!hdrLabel(s) : qOf(s) === filter));
+    box.innerHTML = shown.map(s => {
       const q = qOf(s);
-      return `<button class="src focusable" data-i="${list.indexOf(s)}">
-        <div class="q ${q === '4K' ? 'k4' : q === '1080p' ? 'p1080' : ''}">${q}</div>
-        <div><div class="rel">${esc(s.release)}</div>
-          <div class="facts">${s === best ? '<span class="badge best">★ Best pick</span>' : ''}${s.size ? `<span>💾 ${esc(s.size)}</span>` : ''}${s.infoHash ? `<span class="seed">👤 ${s.seeders}</span>` : '<span class="seed">⚡ Debrid</span>'}
-            ${s.source ? `<span>${esc(s.source)}</span>` : ''}
-            ${FARSI_AUDIO.test(s.release + s.filename) ? '<span class="badge fa">Farsi audio</span>' : ''}
-            ${isHardCodec(s) && !canPlayHardCodecs() ? '<span class="badge" title="Browsers usually cannot decode this codec. Install ffmpeg on the server.">may not play</span>' : ''}
-          </div></div>
-        <div class="muted">▶</div>
-      </button>`;
+      const hdr = hdrLabel(s);
+      const idx = list.indexOf(s);
+      return `<div class="src-row">
+        <button class="src focusable" data-i="${idx}">
+          <div class="q ${q === '4K' ? 'k4' : q === '1080p' ? 'p1080' : ''}">${q}</div>
+          <div><div class="rel">${esc(s.release)}</div>
+            <div class="facts">${s === best ? '<span class="badge best">★ Best pick</span>' : ''}${hdr ? `<span class="badge hdr">${esc(hdr)}</span>` : ''}${s.size ? `<span>💾 ${esc(s.size)}</span>` : ''}${s.infoHash ? `<span class="seed">👤 ${s.seeders}</span>` : '<span class="seed">⚡ Debrid</span>'}
+              ${s.source ? `<span>${esc(s.source)}</span>` : ''}
+              ${FARSI_AUDIO.test(s.release + s.filename) ? '<span class="badge fa">Farsi audio</span>' : ''}
+              ${isHardCodec(s) && !canPlayHardCodecs() ? '<span class="badge" title="Browsers usually cannot decode this codec. Install ffmpeg on the server.">may not play</span>' : ''}
+            </div></div>
+          <div class="muted">▶</div>
+        </button>
+        <button class="src-dl focusable" data-dl-i="${idx}" title="Download" aria-label="Download ${esc(s.release)}">${ICON.download}</button>
+      </div>`;
     }).join('') || '<div class="empty">No sources in this quality.</div>';
     box.querySelectorAll('.src').forEach(b => b.onclick = () => player.open({ meta, video, stream: list[b.dataset.i] }));
+    box.querySelectorAll('.src-dl').forEach(b => b.onclick = () => startDownload(meta, video, list[b.dataset.dlI]));
   };
   $('#qChips').innerHTML = qualities.map(q => `<button class="chip focusable ${q === filter ? 'active' : ''}" data-q="${q}">${q}</button>`).join('');
   $('#qChips').querySelectorAll('.chip').forEach(c => c.onclick = () => {
@@ -978,7 +1202,8 @@ const player = (() => {
     st.returnFocus = document.activeElement;
     if (window.CineMoyAndroid) return openNative(resumeAt);
 
-    $('#pTitle').textContent = meta.name + (ep ? ` — S${ep.season}E${ep.episode}${ep.title ? ' · ' + ep.title : ''}` : '');
+    $('#pTitle').textContent = meta.name;
+    $('#pSubTitle').textContent = ep ? `S${ep.season} · E${ep.episode}${ep.title ? ' · ' + ep.title : ''}` : (stream.localDownload ? 'Offline download' : String(meta.year || ''));
     $('#pNext').hidden = !nextEpisode();
     $('#pAudio').hidden = true;
     panel.hidden = true;
@@ -1322,8 +1547,8 @@ const player = (() => {
     hideLoading(); wake();
   });
   video.addEventListener('canplay', () => { if (!holdTimer) hideLoading(); });
-  video.addEventListener('play', () => ($('#pPlay').textContent = '❚❚'));
-  video.addEventListener('pause', () => { $('#pPlay').textContent = '▶'; wake(); });
+  video.addEventListener('play', () => ($('#pPlay').innerHTML = ICON.pause));
+  video.addEventListener('pause', () => { $('#pPlay').innerHTML = ICON.play; wake(); });
   video.addEventListener('loadedmetadata', () => {
     // Audio plays but the video track can't be decoded (typically HEVC) → convert.
     if (st && !isCompat() && video.videoWidth === 0 && !switchToCompat('Video codec not supported here, converting with ffmpeg…') && !serverConfig.ffmpeg) {
@@ -1630,6 +1855,7 @@ function showUpdate(rel, latest, asset) {
   };
 }
 $('#settingsBtn').onclick = () => openSettings();
+if ($('#sideSettingsBtn')) $('#sideSettingsBtn').onclick = () => openSettings();
 
 // ---------------------------------------------------------------- spatial navigation (TV remotes)
 const openDialog = () => document.activeElement?.closest?.('dialog[open]') || [...document.querySelectorAll('dialog[open]')].pop() || null;
@@ -1848,11 +2074,13 @@ addEventListener('scroll', () => $('#topbar').classList.toggle('solid', scrollY 
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => navMemory.delete(t.getAttribute('href'))));
 
 function router() {
+  clearInterval(dlTimer);
   const h = hashKey();
   let m;
   if ((m = h.match(/^#\/title\/(movie|series)\/([^/]+)(?:\/([^/]+))?$/))) return detail(m[1], decodeURIComponent(m[2]), m[3] && decodeURIComponent(m[3]));
   if ((m = h.match(/^#\/search\/(.+)$/))) return search(decodeURIComponent(m[1]));
   if (document.activeElement !== $('#searchInput')) { $('#searchInput').value = ''; updateSearchClear(); }
+  if (h === '#/downloads') return downloadsPage();
   if ((m = h.match(/^#\/browse\/(movie|series)\/(top|year|imdbRating)\/([^/]*)$/))) return browse(m[1], m[2], decodeURIComponent(m[3]));
   if ((m = h.match(/^#\/library(?:\/([^/]+))?$/))) return libraryPage(m[1] && decodeURIComponent(m[1]));
   if (h === '#/movies') return shelves('movie');
@@ -1882,6 +2110,8 @@ async function boot() {
   updateSearchClear();
   await loadServerConfig();
   router();
+  refreshDlBadge();
+  setInterval(refreshDlBadge, 8000);
   setTimeout(checkForUpdate, 4000);
 }
 boot();

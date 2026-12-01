@@ -125,7 +125,7 @@ export function pickFile(torrent, fileIdx, season, episode) {
   return (videos.length ? videos : files).reduce((a, b) => (b.length > a.length ? b : a));
 }
 
-const MIME = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo', mov: 'video/quicktime', ts: 'video/mp2t' };
+export const MIME = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo', mov: 'video/quicktime', ts: 'video/mp2t' };
 
 // Express handler: GET /stream/:hash/:idx?s=&e=&tr=
 export async function streamHandler(req, res) {
