@@ -14,7 +14,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('pp.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('pp.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const DEFAULTS = { apiBase: '', torrentio: '', subdlKey: '', subLangs: 'fa,en', subAddons: '', subSize: 34, autoSub: true, quality: '1080p' };
+const DEFAULTS = { apiBase: '', torrentio: '', subdlKey: '', subLangs: 'fa,en', subAddons: '', subSize: 34, subColor: '#ffffff', subBg: 'rgba(0,0,0,0.52)', autoSub: true, quality: '1080p' };
 let settings = { ...DEFAULTS, ...store.get('settings', {}) };
 let serverConfig = { ffmpeg: false, defaults: {} };
 
@@ -50,6 +50,7 @@ const ICON = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>',
   download: svg('M12 4v11m0 0-4-4m4 4 4-4M4 18.5h16'),
+  copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   tv: svg('M3 6h18v11H3zM8 21h8M12 17v4'),
   chevLeft: svg('m15 6-6 6 6 6'),
   chevRight: svg('m9 6 6 6-6 6'),
@@ -64,6 +65,39 @@ function toast(msg, ms = 3500) {
   t.textContent = msg; t.hidden = false;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.hidden = true), ms);
+}
+
+async function copyText(text) {
+  if (!text) return toast('No link available to copy');
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return toast('Copied link to clipboard', 2200);
+    }
+  } catch { /* fallback for HTTP LAN origins */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    toast(ok ? 'Copied link to clipboard' : 'Could not copy link', 2200);
+  } catch {
+    toast('Could not copy link', 2400);
+  }
+}
+
+function streamCopyUrl(s, meta, video) {
+  if (!s) return '';
+  if (s.url) return s.url;
+  if (!s.infoHash) return '';
+  const name = video ? `${meta.name} S${video.season}E${video.episode}` : (meta.name || s.release || s.infoHash);
+  const tr = (s.trackers || []).slice(0, 8).map(t => `&tr=${encodeURIComponent(t)}`).join('');
+  return `magnet:?xt=urn:btih:${s.infoHash}&dn=${encodeURIComponent(name)}${tr}`;
 }
 
 // ---------------------------------------------------------------- progress (continue watching)
@@ -169,6 +203,7 @@ function restoreIn(root, memo) {
   }
 }
 function setPage(name, html) {
+  if (name !== 'home' && name !== 'detail') setAmbientBg('');
   view.dataset.page = name;
   view.innerHTML = html;
 }
@@ -326,6 +361,34 @@ function reorderDomNodes(container, orderedKeys, modeLabel) {
   if (status && modeLabel) status.textContent = `Sorted by ${modeLabel}, ${orderedNodes.length} items`;
 }
 
+// ---- full-page blurred ambient backdrop (behind hero + entire scrolled view)
+let ambientLayer = 0, ambientSrc = '';
+function setAmbientBg(src) {
+  const wrap = $('#ambientBg');
+  if (!wrap) return;
+  const clean = src || '';
+  if (clean === ambientSrc) return;
+  ambientSrc = clean;
+  const imgs = wrap.querySelectorAll('img');
+  if (!clean) {
+    wrap.classList.remove('on');
+    imgs.forEach(img => { img.classList.remove('on'); img.removeAttribute('src'); });
+    return;
+  }
+  ambientLayer ^= 1;
+  const next = imgs[ambientLayer], prev = imgs[ambientLayer ^ 1];
+  const show = () => {
+    if (ambientSrc !== clean) return;
+    wrap.classList.add('on');
+    next.classList.add('on');
+    prev.classList.remove('on');
+  };
+  next.onload = show;
+  next.onerror = () => { if (ambientSrc === clean && !prev.classList.contains('on')) wrap.classList.remove('on'); };
+  next.src = clean;
+  if (next.complete && next.naturalWidth) show();
+}
+
 // ---- hero banner (crossfades between two layers)
 let heroLayer = 0, heroTimer, heroKey, heroList = [], heroIdx = 0;
 function setHero(m, immediate) {
@@ -345,6 +408,7 @@ function setHero(m, immediate) {
     const show = () => { next.classList.add('on'); prev.classList.remove('on'); };
     next.fetchPriority = 'high';
     if (src) { next.onload = show; next.onerror = show; next.src = src; } else { next.removeAttribute('src'); show(); }
+    setAmbientBg(src);
     const info = hero.querySelector('.hero-info');
     info.classList.remove('in');
     void info.offsetWidth;
@@ -469,7 +533,7 @@ async function shelves(tab) {
 // ---- grid page ("See all")
 const GRID_SORT_MODES = ['default', 'rating-desc', 'year-desc', 'year-asc', 'name-asc', 'name-desc'];
 async function browse(type, list, genre) {
-  setTab(list === 'top' && genre === 'Animation' ? 'animation' : type);
+  setTab(type);
   const labelMap = { year: `New ${type === 'movie' ? 'movies' : 'series'} of ${genre || YEAR}`, imdbRating: `Top rated ${genre ? genre + ' ' : ''}${type === 'movie' ? 'movies' : 'series'} (IMDb)` };
   const title = labelMap[list] || `${genre || 'Popular'} ${type === 'movie' ? 'movies' : 'series'}`;
   const memo = navMemory.get(hashKey());
@@ -480,29 +544,16 @@ async function browse(type, list, genre) {
     <p id="sortStatus" role="status" class="visually-hidden"></p>
     <div id="grid">${skeletonGrid(18)}</div></div>`);
   let items = [];
+  let fetchedCount = 0;
+  let loadToken = 0;
   const defaultOrder = new Map();
 
-  const wireSort = () => {
-    view.querySelectorAll('.sort-chip').forEach(btn => btn.onclick = () => {
-      sort = btn.dataset.sort;
-      store.set('gridSort', sort);
-      view.querySelectorAll('.sort-chip').forEach(b => {
-        const on = b === btn;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-pressed', on);
-      });
-      const gridEl = $('#grid .grid');
-      if (gridEl) {
-        const sorted = sortItems(items, sort, defaultOrder);
-        reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`), SORT_LABELS[sort]);
-      }
-      btn.focus();
-    });
-  };
-  wireSort();
+  const currentList = () => (sort === 'rating-desc' && list === 'top' ? 'imdbRating' : list);
 
-  const load = async () => {
-    const more = await cachedJSON(`/api/catalog?type=${type}&list=${list}&genre=${encodeURIComponent(genre)}&skip=${items.length}`);
+  const load = async (token = loadToken) => {
+    const more = await cachedJSON(`/api/catalog?type=${type}&list=${currentList()}&genre=${encodeURIComponent(genre)}&skip=${fetchedCount}`);
+    if (token !== loadToken) return 0;
+    fetchedCount += more.length;
     const fresh = more.filter(m => !items.some(i => i.id === m.id));
     fresh.forEach(m => defaultOrder.set(`${m.type}:${m.id}`, defaultOrder.size));
     items = items.concat(fresh);
@@ -518,22 +569,242 @@ async function browse(type, list, genre) {
       const existing = new Set([...gridEl.children].map(c => c.dataset.key));
       const frag = document.createRange().createContextualFragment(fresh.filter(m => !existing.has(`${m.type}:${m.id}`)).map(poster).join(''));
       gridEl.append(frag);
-      reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`));
+      reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`), SORT_LABELS[sort]);
       let btn = $('#moreBtn');
       if (more.length && !btn) gridWrap.insertAdjacentHTML('beforeend', '<button class="pill more focusable" id="moreBtn">Load more</button>');
       else if (!more.length && btn) btn.remove();
     }
     const btn = $('#moreBtn');
-    if (btn) btn.onclick = () => { const firstNew = fresh[0]; load().then(() => (firstNew && gridWrap.querySelector(`[data-key="${CSS.escape(`${firstNew.type}:${firstNew.id}`)}"]`) || gridWrap.querySelector('.poster-card'))?.focus()); };
+    if (btn) btn.onclick = () => { const firstNew = fresh[0]; load(loadToken).then(() => (firstNew && gridWrap.querySelector(`[data-key="${CSS.escape(`${firstNew.type}:${firstNew.id}`)}"]`) || gridWrap.querySelector('.poster-card'))?.focus()); };
     return more.length;
   };
+
+  const reloadSorted = async (targetCount = 0) => {
+    const token = ++loadToken;
+    items = [];
+    fetchedCount = 0;
+    defaultOrder.clear();
+    const gridWrap = $('#grid');
+    if (gridWrap) gridWrap.innerHTML = skeletonGrid(18);
+    // Non-default sorts fetch a second page upfront so Year/A-Z reflect the deep catalog from scratch.
+    const want = targetCount || (sort === 'default' ? 1 : 90);
+    for (let n = await load(token); token === loadToken && n && items.length < want;) {
+      n = await load(token);
+    }
+  };
+
+  view.querySelectorAll('.sort-chip').forEach(btn => btn.onclick = () => {
+    sort = btn.dataset.sort;
+    store.set('gridSort', sort);
+    view.querySelectorAll('.sort-chip').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+    });
+    btn.focus();
+    reloadSorted().catch(e => {
+      if ($('#grid')) $('#grid').innerHTML = `<div class="error">Could not load: ${esc(e.message)}</div>`;
+    });
+  });
+
   try {
-    // Coming back: load as many pages as were open, then return to the same spot.
-    for (let n = await load(); memo && n && items.length < memo.count;) n = await load();
+    // Coming back: reload as many pages as were open, then return to the same spot.
+    await reloadSorted(memo ? memo.count : 0);
     if (memo && $('#grid')?.isConnected) { scrollTo(0, memo.y); restoreIn(view, memo); }
   } catch (e) {
     if ($('#grid')) $('#grid').innerHTML = `<div class="error">Could not load: ${esc(e.message)}</div>`;
   }
+}
+
+const DISCOVER_GENRES = ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Music', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller', 'War', 'Western'];
+async function discoverPage() {
+  setTab('discover');
+  const memo = navMemory.get(hashKey());
+  if (memo) memo.focused = false;
+  const saved = store.get('discover', {});
+  const state = {
+    type: saved.type === 'series' ? 'series' : 'movie',
+    genre: typeof saved.genre === 'string' ? saved.genre : '',
+    year: /^\d{4}$/.test(String(saved.year || '')) ? String(saved.year) : '',
+    sort: GRID_SORT_MODES.includes(saved.sort) ? saved.sort : 'default',
+  };
+  const saveState = () => store.set('discover', state);
+
+  const quickYears = ['', String(YEAR), String(YEAR - 1), String(YEAR - 2), String(YEAR - 3), String(YEAR - 4), '2020', '2015', '2010', '2000'];
+  const allYears = Array.from({ length: YEAR - 1919 }, (_, i) => String(YEAR - i));
+
+  setPage('discover', `<div class="page">
+    <div class="page-head">
+      <h1 class="page-title">Discover</h1>
+      ${sortBarHtml(GRID_SORT_MODES, state.sort)}
+    </div>
+    <p id="sortStatus" role="status" class="visually-hidden"></p>
+    <div class="discover-panel" id="discPanel">
+      <div class="filter-row">
+        <span class="sort-label">Type</span>
+        <div class="filter-chips" id="discType">
+          <button type="button" class="chip focusable ${state.type === 'movie' ? 'active' : ''}" data-type="movie">Movies</button>
+          <button type="button" class="chip focusable ${state.type === 'series' ? 'active' : ''}" data-type="series">Series</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <span class="sort-label">Genre</span>
+        <div class="filter-chips" id="discGenre">
+          <button type="button" class="chip focusable ${state.genre === '' ? 'active' : ''}" data-genre="">All</button>
+          ${DISCOVER_GENRES.map(g => `<button type="button" class="chip focusable ${state.genre === g ? 'active' : ''}" data-genre="${esc(g)}">${esc(g)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="filter-row">
+        <span class="sort-label">Year</span>
+        <div class="filter-chips" id="discYear">
+          ${quickYears.map(y => `<button type="button" class="chip focusable ${state.year === y ? 'active' : ''}" data-year="${y}">${y || 'Any'}</button>`).join('')}
+          <select id="discYearSel" class="filter-select focusable" aria-label="Specific year">
+            <option value="">All years…</option>
+            ${allYears.map(y => `<option value="${y}" ${state.year === y ? 'selected' : ''}>${y}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    </div>
+    <div id="discMeta" class="muted" style="font-size:.86rem;margin:-.4rem 0 1rem"></div>
+    <div id="grid">${skeletonGrid(18)}</div></div>`);
+
+  let items = [];
+  let fetchedCount = 0;
+  let hasMore = false;
+  let discToken = 0;
+  const defaultOrder = new Map();
+
+  const matchesGenre = (m, g) => !g || (Array.isArray(m.genres) && m.genres.some(x => String(x).toLowerCase() === g.toLowerCase()));
+
+  const fetchBatch = async (token, targetItems) => {
+    const startCount = items.length;
+    let pages = 0;
+    const maxPages = state.year && state.genre ? 4 : 1;
+    do {
+      const list = state.year ? 'year' : (state.sort === 'rating-desc' ? 'imdbRating' : 'top');
+      const catalogGenre = state.year ? state.year : state.genre;
+      const more = await cachedJSON(`/api/catalog?type=${state.type}&list=${list}&genre=${encodeURIComponent(catalogGenre)}&skip=${fetchedCount}`);
+      if (token !== discToken) return null;
+      fetchedCount += more.length;
+      hasMore = more.length > 0;
+      const filtered = state.year && state.genre ? more.filter(m => matchesGenre(m, state.genre)) : more;
+      for (const m of filtered) {
+        if (!items.some(i => i.id === m.id)) {
+          defaultOrder.set(`${m.type}:${m.id}`, defaultOrder.size);
+          items.push(m);
+        }
+      }
+      pages++;
+    } while (token === discToken && hasMore && items.length < targetItems && pages < maxPages);
+    return items.slice(startCount);
+  };
+
+  const renderGrid = (fresh = []) => {
+    const gridWrap = $('#grid');
+    if (!gridWrap) return;
+    const metaEl = $('#discMeta');
+    if (metaEl) {
+      const parts = [state.type === 'series' ? 'Series' : 'Movies', state.genre || 'All genres', state.year || 'All years'];
+      metaEl.textContent = `${parts.join(' · ')} — ${items.length} title${items.length === 1 ? '' : 's'}${hasMore ? '+' : ''}`;
+    }
+    if (!items.length) {
+      gridWrap.innerHTML = `<div class="empty">No ${state.type === 'series' ? 'series' : 'movies'} found matching these filters.${hasMore ? ' Try loading more or clearing a filter.' : ''}</div>
+        ${hasMore ? '<button class="pill more focusable" id="moreBtn">Search deeper</button>' : ''}`;
+    } else {
+      const sorted = sortItems(items, state.sort, defaultOrder);
+      let gridEl = gridWrap.querySelector('.grid:not(.skeleton-grid)');
+      if (!gridEl) {
+        gridWrap.innerHTML = `<div class="grid">${sorted.map(poster).join('')}</div>
+          ${hasMore ? '<button class="pill more focusable" id="moreBtn">Load more</button>' : ''}`;
+      } else {
+        const existing = new Set([...gridEl.children].map(c => c.dataset.key));
+        const frag = document.createRange().createContextualFragment(fresh.filter(m => !existing.has(`${m.type}:${m.id}`)).map(poster).join(''));
+        gridEl.append(frag);
+        reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`), SORT_LABELS[state.sort]);
+        let btn = $('#moreBtn');
+        if (hasMore && !btn) gridWrap.insertAdjacentHTML('beforeend', '<button class="pill more focusable" id="moreBtn">Load more</button>');
+        else if (!hasMore && btn) btn.remove();
+      }
+    }
+    const btn = $('#moreBtn');
+    if (btn) btn.onclick = async () => {
+      btn.disabled = true;
+      btn.textContent = 'Loading…';
+      try {
+        const added = await fetchBatch(discToken, items.length + 24);
+        if (added === null) return;
+        renderGrid(added);
+        const firstNew = added[0];
+        (firstNew && gridWrap.querySelector(`[data-key="${CSS.escape(`${firstNew.type}:${firstNew.id}`)}"]`) || gridWrap.querySelector('.poster-card'))?.focus();
+      } catch (e) {
+        toast('Could not load more: ' + e.message);
+      }
+    };
+  };
+
+  const reloadFromScratch = async (minItems = 0) => {
+    const token = ++discToken;
+    items = [];
+    fetchedCount = 0;
+    hasMore = false;
+    defaultOrder.clear();
+    const gridWrap = $('#grid');
+    if (gridWrap) gridWrap.innerHTML = skeletonGrid(18);
+    if ($('#discMeta')) $('#discMeta').textContent = 'Loading…';
+    const want = minItems || (state.sort === 'default' ? 1 : 90);
+    try {
+      const added = await fetchBatch(token, want);
+      if (added === null) return;
+      renderGrid(added);
+    } catch (e) {
+      if (token === discToken && $('#grid')) $('#grid').innerHTML = `<div class="error">Could not load: ${esc(e.message)}</div>`;
+    }
+  };
+
+  const syncYearControls = () => {
+    $('#discYear').querySelectorAll('[data-year]').forEach(b => b.classList.toggle('active', b.dataset.year === state.year));
+    const sel = $('#discYearSel');
+    if (sel) sel.value = state.year;
+  };
+
+  $('#discType').querySelectorAll('[data-type]').forEach(b => b.onclick = () => {
+    state.type = b.dataset.type;
+    saveState();
+    $('#discType').querySelectorAll('[data-type]').forEach(x => x.classList.toggle('active', x === b));
+    reloadFromScratch();
+  });
+  $('#discGenre').querySelectorAll('[data-genre]').forEach(b => b.onclick = () => {
+    state.genre = b.dataset.genre;
+    saveState();
+    $('#discGenre').querySelectorAll('[data-genre]').forEach(x => x.classList.toggle('active', x === b));
+    reloadFromScratch();
+  });
+  $('#discYear').querySelectorAll('[data-year]').forEach(b => b.onclick = () => {
+    state.year = b.dataset.year;
+    saveState();
+    syncYearControls();
+    reloadFromScratch();
+  });
+  $('#discYearSel').onchange = e => {
+    state.year = e.target.value;
+    saveState();
+    syncYearControls();
+    reloadFromScratch();
+  };
+  view.querySelectorAll('.sort-chip').forEach(btn => btn.onclick = () => {
+    state.sort = btn.dataset.sort;
+    saveState();
+    view.querySelectorAll('.sort-chip').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+    });
+    btn.focus();
+    reloadFromScratch();
+  });
+
+  await reloadFromScratch(memo ? memo.count : 0);
+  if (memo && $('#grid')?.isConnected) { scrollTo(0, memo.y); restoreIn(view, memo); }
 }
 
 let searchToken = 0, focusResults = false;
@@ -995,6 +1266,7 @@ async function detail(type, id, videoId) {
   if (location.hash.indexOf(`#/title/${type}/${encodeURIComponent(id)}`) !== 0) return; // navigated away meanwhile
 
   const saved = progress.get(meta.id);
+  setAmbientBg(meta.background || meta.poster || '');
   setPage('detail', `<div class="detail">
     <section class="hero detail-hero">
       ${meta.background || meta.poster ? `<img class="hero-bg on" src="${esc(meta.background || meta.poster)}" alt="">` : ''}
@@ -1096,10 +1368,12 @@ async function loadSources(meta, video) {
           <div class="muted">▶</div>
         </button>
         <button class="src-dl focusable" data-dl-i="${idx}" title="Download" aria-label="Download ${esc(s.release)}">${ICON.download}</button>
+        <button class="src-copy focusable" data-copy-i="${idx}" title="Copy link" aria-label="Copy link for ${esc(s.release)}">${ICON.copy}</button>
       </div>`;
     }).join('') || '<div class="empty">No sources in this quality.</div>';
     box.querySelectorAll('.src').forEach(b => b.onclick = () => player.open({ meta, video, stream: list[b.dataset.i] }));
     box.querySelectorAll('.src-dl').forEach(b => b.onclick = () => startDownload(meta, video, list[b.dataset.dlI]));
+    box.querySelectorAll('.src-copy').forEach(b => b.onclick = () => copyText(streamCopyUrl(list[b.dataset.copyI], meta, video)));
   };
   $('#qChips').innerHTML = qualities.map(q => `<button class="chip focusable ${q === filter ? 'active' : ''}" data-q="${q}">${q}</button>`).join('');
   $('#qChips').querySelectorAll('.chip').forEach(c => c.onclick = () => {
@@ -1111,6 +1385,15 @@ async function loadSources(meta, video) {
 }
 
 // ---------------------------------------------------------------- player
+function applySubStyle() {
+  const s = document.documentElement.style;
+  s.setProperty('--sub-size', Math.round((settings.subSize || 34) * (innerWidth < 800 ? 0.6 : innerWidth / 1600)) + 'px');
+  s.setProperty('--sub-color', settings.subColor || '#ffffff');
+  s.setProperty('--sub-bg', settings.subBg ?? 'rgba(0, 0, 0, .52)');
+}
+addEventListener('resize', applySubStyle);
+applySubStyle();
+
 const player = (() => {
   const root = $('#player'), video = $('#video'), overlay = $('#subOverlay'), panel = $('#panel');
   const loading = $('#loading');
@@ -1373,7 +1656,7 @@ const player = (() => {
       if (a === 'd-' || a === 'd+') st.delay = Math.round((st.delay + (a === 'd+' ? 0.5 : -0.5)) * 10) / 10;
       else {
         settings.subSize = Math.max(16, Math.min(72, settings.subSize + (a === 's+' ? 4 : -4)));
-        store.set('settings', settings); applySubSize();
+        store.set('settings', settings); applySubStyle();
       }
       openSubsPanel(true);
       panel.querySelector(`[data-act="${a}"]`).focus();
@@ -1406,12 +1689,6 @@ const player = (() => {
   }
 
   function closePanel() { panel.hidden = true; $('#pSubs').focus(); wake(); }
-
-  function applySubSize() {
-    document.documentElement.style.setProperty('--sub-size', Math.round(settings.subSize * (innerWidth < 800 ? 0.6 : innerWidth / 1600)) + 'px');
-  }
-  addEventListener('resize', applySubSize);
-  applySubSize();
 
   // -------- progress / next episode
   function saveProgress(pos = now(), dur = total()) {
@@ -1449,6 +1726,9 @@ const player = (() => {
       startMs: Math.round((resumeAt || 0) * 1000),
       statusUrl: stream.infoHash ? abs(api(`/api/status/${stream.infoHash}`)) : '',
       preferredSubLang: settings.autoSub ? 'fa' : '',
+      subSize: Number(settings.subSize) || 34,
+      subColor: settings.subColor || '#ffffff',
+      subBg: settings.subBg ?? 'rgba(0,0,0,0.52)',
       subtitles: list.map(s => ({
         cuesUrl: abs(api(`/api/subtitle/${s.ref}`)),
         label: `${s.match >= MATCH ? '✓ ' : ''}${s.provider} · ${s.label}`.slice(0, 90),
@@ -1710,6 +1990,13 @@ async function openSettings(opts = {}) {
   const d = $('#settings');
   const langOpts = [['fa', 'Farsi only'], ['fa,en', 'Farsi + English'], ['en', 'English only'], ['fa,en,ar,tr', 'Farsi, English, Arabic, Turkish']];
   const qualityOpts = [['1080p', '1080p (recommended)'], ['4K', '4K when available'], ['720p', '720p (slow connections)']];
+  const curSize = Number(settings.subSize) || 34;
+  const sizePresets = [[24, 'Small (24px)'], [30, 'Compact (30px)'], [34, 'Medium (34px · default)'], [42, 'Large (42px)'], [52, 'Extra large (52px)']];
+  const sizeOpts = sizePresets.some(([v]) => v === curSize) ? sizePresets : [...sizePresets, [curSize, `Custom (${curSize}px)`]].sort((a, b) => a[0] - b[0]);
+  const colorOpts = [['#ffffff', 'White'], ['#fde047', 'Yellow'], ['#f4b85a', 'Amber'], ['#67e8f9', 'Cyan'], ['#6ee7b7', 'Mint']];
+  let chosenColor = colorOpts.some(([v]) => v === settings.subColor) ? settings.subColor : '#ffffff';
+  const bgOpts = [['rgba(0,0,0,0.52)', 'Translucent dark box'], ['rgba(0,0,0,0.88)', 'Solid dark box'], ['transparent', 'Transparent (outline only)']];
+  const curBg = bgOpts.some(([v]) => v === settings.subBg) ? settings.subBg : 'rgba(0,0,0,0.52)';
   const desktop = window.CineMoyDesktop ? await window.CineMoyDesktop.info().catch(() => null) : null;
   d.innerHTML = `
     <h1 id="settingsTitle" style="margin-top:0;font-size:1.35rem">Settings</h1>
@@ -1731,6 +2018,19 @@ async function openSettings(opts = {}) {
 
     <label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" id="sAuto" class="focusable" style="width:auto" ${settings.autoSub ? 'checked' : ''}> Automatically turn on the best Farsi subtitle</label>
 
+    <label for="sSubSize">Subtitle size</label>
+    <select id="sSubSize" class="focusable">${sizeOpts.map(([v, l]) => `<option value="${v}" ${v === curSize ? 'selected' : ''}>${l}</option>`).join('')}</select>
+
+    <label>Subtitle color</label>
+    <div class="swatch-row" id="sSubColors">
+      ${colorOpts.map(([v, l]) => `<button type="button" class="swatch focusable ${v === chosenColor ? 'active' : ''}" data-sub-color="${v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}
+    </div>
+
+    <label for="sSubBg">Subtitle background</label>
+    <select id="sSubBg" class="focusable">${bgOpts.map(([v, l]) => `<option value="${v}" ${v === curBg ? 'selected' : ''}>${l}</option>`).join('')}</select>
+
+    <div class="sub-preview"><span class="line" id="sSubSample" dir="auto">Sample subtitle · نمونه زیرنویس فارسی</span></div>
+
     <label for="sAddons">Extra Stremio subtitle addons</label>
     ${kbRowHtml(`<input id="sAddons" class="focusable" value="${esc(settings.subAddons)}" placeholder="https://example-addon/manifest.json, …">`, 'sAddons', 'Extra subtitle addons')}
     <div class="hint">Comma-separated. Any Stremio subtitles addon works here.</div>
@@ -1750,6 +2050,22 @@ async function openSettings(opts = {}) {
 
     <div class="actions"><button class="pill focusable" id="sCancel">Cancel</button><button class="pill primary focusable" id="sSave">Save</button></div>`;
   bindKbTriggers(d);
+  const updatePreview = () => {
+    const sample = $('#sSubSample');
+    if (!sample) return;
+    const sz = Number($('#sSubSize').value) || 34;
+    sample.style.fontSize = Math.round(sz * 0.62) + 'px';
+    sample.style.color = chosenColor;
+    sample.style.background = $('#sSubBg').value;
+  };
+  updatePreview();
+  $('#sSubSize').onchange = updatePreview;
+  $('#sSubBg').onchange = updatePreview;
+  d.querySelectorAll('[data-sub-color]').forEach(btn => btn.onclick = () => {
+    chosenColor = btn.dataset.subColor;
+    d.querySelectorAll('[data-sub-color]').forEach(b => b.classList.toggle('active', b === btn));
+    updatePreview();
+  });
   d.showModal();
   $(opts.focusApi ? '#sApi' : '#sQuality').focus();
   $('#sCancel').onclick = () => d.close();
@@ -1762,10 +2078,14 @@ async function openSettings(opts = {}) {
       subdlKey: $('#sSubdl').value.trim(),
       subLangs: $('#sLangs').value,
       autoSub: $('#sAuto').checked,
+      subSize: Number($('#sSubSize').value) || 34,
+      subColor: chosenColor,
+      subBg: $('#sSubBg').value,
       subAddons: $('#sAddons').value.trim(),
       apiBase: $('#sApi').value.trim(),
     };
     store.set('settings', settings);
+    applySubStyle();
     jsonCache.clear(); // the server or Torrentio address may have changed
     d.close();
     if (desktop && $('#sLan').checked !== desktop.lanSharing) {
@@ -2081,6 +2401,7 @@ function router() {
   if ((m = h.match(/^#\/search\/(.+)$/))) return search(decodeURIComponent(m[1]));
   if (document.activeElement !== $('#searchInput')) { $('#searchInput').value = ''; updateSearchClear(); }
   if (h === '#/downloads') return downloadsPage();
+  if (h === '#/discover') return discoverPage();
   if ((m = h.match(/^#\/browse\/(movie|series)\/(top|year|imdbRating)\/([^/]*)$/))) return browse(m[1], m[2], decodeURIComponent(m[3]));
   if ((m = h.match(/^#\/library(?:\/([^/]+))?$/))) return libraryPage(m[1] && decodeURIComponent(m[1]));
   if (h === '#/movies') return shelves('movie');

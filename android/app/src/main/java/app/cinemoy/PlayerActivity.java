@@ -194,8 +194,8 @@ public class PlayerActivity extends Activity {
             topScrim.setVisibility(visibility);
             updateStatusVisibility();
         });
-        styleSubtitles(view.getSubtitleView());
-        styleSubtitles(subsView);
+        styleSubtitles(view.getSubtitleView(), req);
+        styleSubtitles(subsView, req);
         linkFocus();
 
         findViewById(R.id.subsBtn).setOnClickListener(v -> showSubtitleMenu());
@@ -282,10 +282,42 @@ public class PlayerActivity extends Activity {
 
     // ------------------------------------------------------------------ subtitles
 
-    private void styleSubtitles(SubtitleView sv) {
+    private static int parseCssColor(String raw, int fallback) {
+        if (raw == null) return fallback;
+        String s = raw.trim();
+        if (s.isEmpty()) return fallback;
+        if ("transparent".equalsIgnoreCase(s)) return Color.TRANSPARENT;
+        if (s.startsWith("#")) {
+            try { return Color.parseColor(s); } catch (IllegalArgumentException ignored) { return fallback; }
+        }
+        if (s.regionMatches(true, 0, "rgba(", 0, 5) || s.regionMatches(true, 0, "rgb(", 0, 4)) {
+            int open = s.indexOf('('), close = s.lastIndexOf(')');
+            if (open < 0 || close <= open) return fallback;
+            String[] parts = s.substring(open + 1, close).split(",");
+            if (parts.length < 3) return fallback;
+            try {
+                int r = Math.max(0, Math.min(255, Math.round(Float.parseFloat(parts[0].trim()))));
+                int g = Math.max(0, Math.min(255, Math.round(Float.parseFloat(parts[1].trim()))));
+                int b = Math.max(0, Math.min(255, Math.round(Float.parseFloat(parts[2].trim()))));
+                float alpha = parts.length >= 4 ? Float.parseFloat(parts[3].trim()) : 1f;
+                int a = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
+                return Color.argb(a, r, g, b);
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        try { return Color.parseColor(s); } catch (IllegalArgumentException ignored) { return fallback; }
+    }
+
+    private void styleSubtitles(SubtitleView sv, JSONObject req) {
         if (sv == null) return;
-        sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.3f);
-        sv.setStyle(new CaptionStyleCompat(Color.WHITE, 0x66000000, Color.TRANSPARENT,
+        double subSize = req != null ? req.optDouble("subSize", 34) : 34;
+        if (Double.isNaN(subSize) || subSize <= 0) subSize = 34;
+        float scale = (float) Math.max(0.75, Math.min(2.2, (subSize / 34.0) * 1.3));
+        int fgColor = parseCssColor(req != null ? req.optString("subColor", "") : "", Color.WHITE);
+        int bgColor = parseCssColor(req != null ? req.optString("subBg", "") : "", 0x66000000);
+        sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * scale);
+        sv.setStyle(new CaptionStyleCompat(fgColor, bgColor, Color.TRANSPARENT,
                 CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, Typeface.DEFAULT_BOLD));
     }
 

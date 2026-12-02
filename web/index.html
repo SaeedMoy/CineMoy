@@ -9,9 +9,10 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
+  <div id="ambientBg" aria-hidden="true"><img alt=""><img alt=""></div>
   <aside id="sidebar" aria-label="Quick navigation">
     <a class="side-logo" href="#/" tabindex="-1" aria-label="CineMoy home"><img src="logo.svg" alt=""></a>
     <div class="side-nav">
@@ -23,6 +24,9 @@
       </a>
       <a class="side-btn focusable" href="#/series" data-tab="series" tabindex="0" title="Series" aria-label="Series">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+      </a>
+      <a class="side-btn focusable" href="#/discover" data-tab="discover" tabindex="0" title="Discover" aria-label="Discover">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 5.2-5.2 2.2 2.2-5.2z"/></svg>
       </a>
       <a class="side-btn focusable" href="#/library" data-tab="library" tabindex="0" title="My List" aria-label="My List">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8z"/></svg>
@@ -43,7 +47,7 @@
       <a class="tab focusable" href="#/" data-tab="home" tabindex="0">Home</a>
       <a class="tab focusable" href="#/movies" data-tab="movie" tabindex="0">Movies</a>
       <a class="tab focusable" href="#/series" data-tab="series" tabindex="0">Series</a>
-      <a class="tab focusable" href="#/browse/movie/top/Animation" data-tab="animation" tabindex="0">Animations</a>
+      <a class="tab focusable" href="#/discover" data-tab="discover" tabindex="0">Discover</a>
       <a class="tab focusable" href="#/library" data-tab="library" tabindex="0">My List</a>
       <a class="tab focusable" href="#/downloads" data-tab="downloads" tabindex="0">Downloads</a>
     </nav>
@@ -115,6 +119,6 @@
   <dialog id="tvkb" aria-labelledby="tvkbTitle"></dialog>
   <div id="toast" hidden role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=10" type="module"></script>
+  <script src="app.js?v=11" type="module"></script>
 </body>
 </html>
