@@ -110,6 +110,11 @@ Browsers and TVs play H.264/VP9/AV1 video with AAC/MP3/Opus audio. Many torrents
 2. Install **ffmpeg** on the server (`winget install ffmpeg` on Windows; included in the Docker image). The app then detects
    unsupported files and converts them on the fly, and lets you switch audio tracks (e.g. a Farsi dub inside a dual-audio file).
 
+## Donations
+
+reymit.ir/moyplays
+donatr.ee/moy
+
 ## Project layout
 
 ```
