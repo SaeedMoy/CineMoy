@@ -1,4 +1,6 @@
-// CineMoy web client — no build step, so it runs as-is in Electron, browsers and TV web runtimes.
+﻿// CineMoy web client — no build step, so it runs as-is in Electron, browsers and TV web runtimes.
+import { t as T, pick, setLang, isFa } from './i18n.js';
+
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = s => {
@@ -17,6 +19,51 @@ const store = {
 const DEFAULTS = { apiBase: '', torrentio: '', subdlKey: '', subLangs: 'fa,en', subAddons: '', subSize: 34, subColor: '#ffffff', subBg: 'rgba(0,0,0,0.52)', autoSub: true, quality: '1080p' };
 let settings = { ...DEFAULTS, ...store.get('settings', {}) };
 let serverConfig = { ffmpeg: false, defaults: {} };
+
+// ---------------------------------------------------------------- language
+const savedLang = store.get('lang', null);
+let lang = savedLang === 'fa' || savedLang === 'en'
+  ? savedLang
+  : (navigator.language || '').toLowerCase().startsWith('fa') ? 'fa' : 'en';
+setLang(lang);
+
+// Static shell labels live in index.html as data-i18n* attributes; dynamic
+// views call T() when they render, so switching language just re-renders.
+function applyShell() {
+  const root = document.documentElement;
+  root.lang = lang;
+  root.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  document.body.classList.toggle('fa', lang === 'fa');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = T(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = T(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', T(el.dataset.i18nAria)));
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = T(el.dataset.i18nPlaceholder); });
+  for (const el of [$('#langBtn'), $('#sideLangBtn')]) {
+    if (!el) continue;
+    el.textContent = lang === 'fa' ? 'EN' : 'فا';
+    el.title = lang === 'fa' ? 'تغییر به انگلیسی' : 'تغییر به فارسی';
+    el.setAttribute('aria-label', lang === 'fa' ? 'Switch to English' : 'Switch to Farsi');
+  }
+}
+
+function switchLang(next) {
+  const value = next === 'fa' ? 'fa' : 'en';
+  if (value === lang) return;
+  lang = value;
+  setLang(lang);
+  store.set('lang', lang);
+  applyShell();
+  const overlay = $('#player');
+  if (overlay && !overlay.hidden) {
+    const panel = $('#panel');
+    if (panel) panel.hidden = true;
+    toast(lang === 'fa' ? 'زبان فارسی فعال شد' : 'English is on', 1800);
+  } else {
+    router();
+    toast(lang === 'fa' ? 'زبان فارسی فعال شد' : 'English is on', 1800);
+  }
+}
+
 
 const api = p => (settings.apiBase || '').replace(/\/+$/, '') + p;
 async function getJSON(p) {
@@ -58,21 +105,21 @@ const ICON = {
 };
 
 const kbRowHtml = (inputHtml, targetId, label) =>
-  `<div class="input-row">${inputHtml}<button type="button" class="kb-trigger focusable" data-kb="${esc(targetId)}" data-kb-label="${esc(label)}" aria-label="Open TV keyboard for ${esc(label)}" title="TV Keyboard">${ICON.kb}</button></div>`;
+  `<div class="input-row">${inputHtml}<button type="button" class="kb-trigger focusable" data-kb="${esc(targetId)}" data-kb-label="${esc(label)}" aria-label="${esc(T('TV Keyboard'))}" title="${esc(T('TV Keyboard'))}">${ICON.kb}</button></div>`;
 
 function toast(msg, ms = 3500) {
-  const t = $('#toast');
-  t.textContent = msg; t.hidden = false;
+  const el = $('#toast');
+  el.textContent = msg; el.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => (t.hidden = true), ms);
+  toast.timer = setTimeout(() => (el.hidden = true), ms);
 }
 
 async function copyText(text) {
-  if (!text) return toast('No link available to copy');
+  if (!text) return toast(T('No link available to copy'));
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
-      return toast('Copied link to clipboard', 2200);
+      return toast(T('Copied link to clipboard'), 2200);
     }
   } catch { /* fallback for HTTP LAN origins */ }
   try {
@@ -85,9 +132,9 @@ async function copyText(text) {
     ta.setSelectionRange(0, text.length);
     const ok = document.execCommand('copy');
     ta.remove();
-    toast(ok ? 'Copied link to clipboard' : 'Could not copy link', 2200);
+    toast(ok ? T('Copied link to clipboard') : T('Could not copy link'), 2200);
   } catch {
-    toast('Could not copy link', 2400);
+    toast(T('Could not copy link'), 2400);
   }
 }
 
@@ -155,6 +202,9 @@ const library = (() => {
   };
 })();
 
+// Stored list names stay English for portability; the two defaults are shown localized.
+const listLabel = l => (l.id === 'fav' ? T('Favorites') : (l.id === 'watch' && l.name === 'Watchlist' ? T('Watchlist') : l.name));
+
 // ---------------------------------------------------------------- navigation memory
 // Going Back puts focus and scroll positions where they were (the hash is the key).
 const navMemory = new Map();
@@ -214,14 +264,14 @@ const YEAR = new Date().getFullYear();
 
 const stars = r => {
   const n = Math.round((Number(r) || 0) / 2);
-  return r ? `<span class="stars" aria-label="Rated ${esc(r)} of 10">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span> ${esc(r)}` : '';
+  return r ? `<span class="stars" aria-label="${esc(T('Rated {rating} of 10', { rating: r }))}">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span> ${esc(r)}` : '';
 };
-const runtimeText = r => (r && /^\d+$/.test(String(r)) ? `${r} min` : r || '');
+const runtimeText = r => (r && /^\d+$/.test(String(r)) ? `${r} ${T('min')}` : r || '');
 const metaLine = m => [
   stars(m.rating),
   m.year && `<span class="meta-pill">${esc(m.year)}</span>`,
   runtimeText(m.runtime) && `<span class="meta-pill">${esc(runtimeText(m.runtime))}</span>`,
-  (m.genres || []).slice(0, 3).map(esc).join(' · '),
+  (m.genres || []).slice(0, 3).map(g => esc(T(g))).join(' · '),
 ].filter(Boolean).map(x => `<span>${x}</span>`).join('');
 const titleHref = (m, videoId) => `#/title/${m.type}/${encodeURIComponent(m.id)}${videoId ? '/' + encodeURIComponent(videoId) : ''}`;
 
@@ -232,37 +282,37 @@ const cinemeta = (title, type, { list = 'top', genre = '' } = {}) => ({
   href: `#/browse/${type}/${list}/${encodeURIComponent(genre)}`,
 });
 
-const genreShelves = (type, genres) => genres.map(g => cinemeta(g, type, { genre: g }));
+const genreShelves = (type, genres) => genres.map(g => cinemeta(T(g), type, { genre: g }));
 const SHELVES = {
-  home: [
-    cinemeta('Popular movies', 'movie'),
-    cinemeta('Popular series', 'series'),
-    cinemeta('Top rated movies (IMDb)', 'movie', { list: 'imdbRating' }),
-    cinemeta('Top rated series (IMDb)', 'series', { list: 'imdbRating' }),
-    cinemeta(`New movies of ${YEAR}`, 'movie', { list: 'year' }),
-    cinemeta(`New series of ${YEAR}`, 'series', { list: 'year' }),
-    cinemeta('Action', 'movie', { genre: 'Action' }),
-    cinemeta('Crime series', 'series', { genre: 'Crime' }),
-    cinemeta('Comedy', 'movie', { genre: 'Comedy' }),
-    cinemeta('Sci-Fi', 'movie', { genre: 'Sci-Fi' }),
-    cinemeta('Animation', 'movie', { genre: 'Animation' }),
+  home: () => [
+    cinemeta(T('Popular movies'), 'movie'),
+    cinemeta(T('Popular series'), 'series'),
+    cinemeta(T('Top rated movies (IMDb)'), 'movie', { list: 'imdbRating' }),
+    cinemeta(T('Top rated series (IMDb)'), 'series', { list: 'imdbRating' }),
+    cinemeta(T('New movies of {year}', { year: YEAR }), 'movie', { list: 'year' }),
+    cinemeta(T('New series of {year}', { year: YEAR }), 'series', { list: 'year' }),
+    cinemeta(T('Action'), 'movie', { genre: 'Action' }),
+    cinemeta(T('Crime series'), 'series', { genre: 'Crime' }),
+    cinemeta(T('Comedy'), 'movie', { genre: 'Comedy' }),
+    cinemeta(T('Sci-Fi'), 'movie', { genre: 'Sci-Fi' }),
+    cinemeta(T('Animation'), 'movie', { genre: 'Animation' }),
   ],
-  movie: [
-    cinemeta('Popular', 'movie'),
-    cinemeta('Top rated (IMDb)', 'movie', { list: 'imdbRating' }),
-    cinemeta(`New in ${YEAR}`, 'movie', { list: 'year' }),
+  movie: () => [
+    cinemeta(T('Popular'), 'movie'),
+    cinemeta(T('Top rated (IMDb)'), 'movie', { list: 'imdbRating' }),
+    cinemeta(T('New in {year}', { year: YEAR }), 'movie', { list: 'year' }),
     ...genreShelves('movie', ['Action', 'Comedy', 'Drama', 'Thriller', 'Sci-Fi', 'Horror', 'Romance', 'Animation', 'Documentary']),
   ],
-  series: [
-    cinemeta('Popular', 'series'),
-    cinemeta('Top rated (IMDb)', 'series', { list: 'imdbRating' }),
-    cinemeta(`New in ${YEAR}`, 'series', { list: 'year' }),
+  series: () => [
+    cinemeta(T('Popular'), 'series'),
+    cinemeta(T('Top rated (IMDb)'), 'series', { list: 'imdbRating' }),
+    cinemeta(T('New in {year}', { year: YEAR }), 'series', { list: 'year' }),
     ...genreShelves('series', ['Drama', 'Crime', 'Comedy', 'Sci-Fi', 'Thriller', 'Mystery', 'Animation', 'Documentary']),
   ],
 };
 
 function setTab(tab) {
-  document.querySelectorAll('.tab, .side-btn[data-tab]').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('.tab, .side-btn[data-tab], #donateBtn').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
 }
 
 // Portrait shelf card. `key` lets focus/hover update the hero banner.
@@ -284,7 +334,7 @@ function tile(m, prog) {
 }
 // Images fade in when they arrive instead of popping in.
 const lazyImg = src => `<img class="fade" src="${esc(src)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="this.remove()">`;
-const favMark = m => (library.isFav(m) ? `<span class="fav-mark" title="Favorite">${ICON.heart}</span>` : '');
+const favMark = m => (library.isFav(m) ? `<span class="fav-mark" title="${esc(T('Favorite'))}">${ICON.heart}</span>` : '');
 const ratingBadge = m => (m.rating ? `<span class="card-rating" aria-label="IMDb ${esc(m.rating)}">★ ${esc(m.rating)}</span>` : '');
 
 // Portrait poster (grids).
@@ -314,6 +364,7 @@ const SORT_LABELS = {
   'name-asc': 'A–Z',
   'name-desc': 'Z–A',
 };
+const sortLabel = m => T(SORT_LABELS[m] || m);
 function sortItems(items, mode, defaultOrderMap) {
   const list = [...items];
   const cmpName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
@@ -327,9 +378,9 @@ function sortItems(items, mode, defaultOrderMap) {
   return list;
 }
 function sortBarHtml(modes, active, label = 'Sort') {
-  return `<div class="sort-bar" role="group" aria-label="${esc(label)}">
-    <span class="sort-label">${esc(label)}:</span>
-    ${modes.map(m => `<button type="button" class="sort-chip focusable ${m === active ? 'active' : ''}" data-sort="${m}" aria-pressed="${m === active}">${esc(SORT_LABELS[m] || m)}</button>`).join('')}
+  return `<div class="sort-bar" role="group" aria-label="${esc(T(label))}">
+    <span class="sort-label">${esc(T(label))}:</span>
+    ${modes.map(m => `<button type="button" class="sort-chip focusable ${m === active ? 'active' : ''}" data-sort="${m}" aria-pressed="${m === active}">${esc(T(SORT_LABELS[m] || m))}</button>`).join('')}
   </div>`;
 }
 const REDUCED_MOTION = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -358,7 +409,7 @@ function reorderDomNodes(container, orderedKeys, modeLabel) {
     apply();
   }
   const status = $('#sortStatus');
-  if (status && modeLabel) status.textContent = `Sorted by ${modeLabel}, ${orderedNodes.length} items`;
+  if (status && modeLabel) status.textContent = T('Sorted by {label}, {count} items', { label: modeLabel, count: orderedNodes.length });
 }
 
 // ---- full-page blurred ambient backdrop (behind hero + entire scrolled view)
@@ -413,15 +464,15 @@ function setHero(m, immediate) {
     info.classList.remove('in');
     void info.offsetWidth;
     const fav = library.isFav(m);
-    const eyebrow = m.pos ? 'Continue Watching' : (m.type === 'series' ? 'Featured Series' : 'Featured Movie');
+    const eyebrow = m.pos ? T('Continue Watching') : (m.type === 'series' ? T('Featured Series') : T('Featured Movie'));
     info.innerHTML = `
       <div class="hero-eyebrow"><i></i>${esc(eyebrow)}${m.rating ? ` · ★ ${esc(m.rating)}` : ''}</div>
       ${m.logo ? `<img class="hero-logo" src="${esc(m.logo)}" alt="${esc(m.name)}" onerror="this.outerHTML='<h1>'+this.alt.replace(/</g,'&lt;')+'</h1>'">` : `<h1>${esc(m.name)}</h1>`}
       <div class="meta-line">${metaLine(m)}</div>
       <p class="hero-desc">${esc(m.description || '')}</p>
       <div class="hero-cta">
-        <a class="watch-btn focusable" href="${titleHref(m, m.videoId)}">${ICON.play}<span>${m.pos ? 'Resume' : 'Watch Now'}</span></a>
-        <button type="button" class="hero-square focusable ${fav ? 'on' : ''}" id="heroFav" aria-label="${fav ? 'Remove from Favorites' : 'Add to Favorites'}" title="${fav ? 'Favorited' : 'Add to Favorites'}">${fav ? ICON.check : ICON.plus}</button>
+        <a class="watch-btn focusable" href="${titleHref(m, m.videoId)}">${ICON.play}<span>${m.pos ? T('Resume') : T('Watch Now')}</span></a>
+        <button type="button" class="hero-square focusable ${fav ? 'on' : ''}" id="heroFav" aria-label="${fav ? T('Remove from Favorites') : T('Add to Favorites')}" title="${fav ? T('Favorited') : T('Add to Favorites')}">${fav ? ICON.check : ICON.plus}</button>
       </div>`;
     info.classList.add('in');
     const favBtn = $('#heroFav');
@@ -429,17 +480,17 @@ function setHero(m, immediate) {
       const on = library.toggle('fav', m);
       favBtn.classList.toggle('on', on);
       favBtn.innerHTML = on ? ICON.check : ICON.plus;
-      toast(on ? 'Added to Favorites' : 'Removed from Favorites', 1800);
+      toast(on ? T('Added to Favorites') : T('Removed from Favorites'), 1800);
       syncTvHomeChannels();
     };
   }, immediate ? 0 : 120);
 }
-const heroMarkup = `<section class="hero" id="hero" aria-live="polite">
+const heroMarkup = () => `<section class="hero" id="hero" aria-live="polite">
     <img class="hero-bg" alt=""><img class="hero-bg" alt="">
     <div class="hero-info"></div>
     <div class="hero-pager">
-      <button type="button" class="focusable" id="heroPrev" aria-label="Previous featured title">${ICON.chevLeft}</button>
-      <button type="button" class="focusable" id="heroNext" aria-label="Next featured title">${ICON.chevRight}</button>
+      <button type="button" class="focusable" id="heroPrev" aria-label="${esc(T('Previous featured title'))}">${ICON.chevLeft}</button>
+      <button type="button" class="focusable" id="heroNext" aria-label="${esc(T('Next featured title'))}">${ICON.chevRight}</button>
     </div>
   </section>`;
 
@@ -466,7 +517,7 @@ function bindHero(root) {
   root.addEventListener('mouseover', pick);
 }
 
-const seeAllTile = (href, title) => `<a class="tile more-tile focusable" tabindex="0" href="${href}"><span>See all<br>${esc(title)}</span></a>`;
+const seeAllTile = (href, title) => `<a class="tile more-tile focusable" tabindex="0" href="${href}"><span>${T('See all')}<br>${esc(title)}</span></a>`;
 
 // ---- shelves page: hero banner + rows (Home / Movies / Series)
 async function shelves(tab) {
@@ -476,13 +527,13 @@ async function shelves(tab) {
   if (memo) memo.focused = false;
   const cont = tab === 'home' ? Object.values(progress.all()).sort((a, b) => b.updated - a.updated).slice(0, 20) : [];
   const mine = tab === 'home' ? library.lists().filter(l => l.items.length) : [];
-  const list = SHELVES[tab];
-  setPage('shelves', `<div class="browse">${heroMarkup}
+  const list = SHELVES[tab]();
+  setPage('shelves', `<div class="browse">${heroMarkup()}
     <div class="rows" id="rows">
-      ${cont.length ? `<section class="shelf" data-s="cont"><h2>Continue watching</h2><div class="row">${cont.map(p => tile(p, p)).join('')}</div></section>` : ''}
-      ${mine.map(l => `<section class="shelf" data-s="lib:${esc(l.id)}"><h2>${esc(l.name)} <a class="see-all" href="#/library/${esc(l.id)}" tabindex="-1">See all ›</a></h2>
-        <div class="row">${l.items.slice(0, 24).map(m => tile(m)).join('')}${l.items.length > 24 ? seeAllTile(`#/library/${esc(l.id)}`, l.name) : ''}</div></section>`).join('')}
-      ${list.map((s, i) => `<section class="shelf" data-s="cat:${i}" data-i="${i}"><h2>${esc(s.title)} <a class="see-all" href="${s.href}" tabindex="-1">See all ›</a></h2>
+      ${cont.length ? `<section class="shelf" data-s="cont"><h2>${T('Continue watching')}</h2><div class="row">${cont.map(p => tile(p, p)).join('')}</div></section>` : ''}
+      ${mine.map(l => `<section class="shelf" data-s="lib:${esc(l.id)}"><h2>${esc(listLabel(l))} <a class="see-all" href="#/library/${esc(l.id)}" tabindex="-1">${T('See all')} ›</a></h2>
+        <div class="row">${l.items.slice(0, 24).map(m => tile(m)).join('')}${l.items.length > 24 ? seeAllTile(`#/library/${esc(l.id)}`, listLabel(l)) : ''}</div></section>`).join('')}
+      ${list.map((s, i) => `<section class="shelf" data-s="cat:${i}" data-i="${i}"><h2>${esc(s.title)} <a class="see-all" href="${s.href}" tabindex="-1">${T('See all')} ›</a></h2>
         <div class="row">${skeletonRow(8)}</div></section>`).join('')}
     </div></div>`);
   const rows = $('#rows');
@@ -530,12 +581,84 @@ async function shelves(tab) {
   rows.querySelectorAll('.shelf[data-i]').forEach(s => io.observe(s));
 }
 
+// ---- Donate: the two official ways to support the project
+function donatePage() {
+  setTab('donate');
+  const rial = { href: 'https://reymit.ir/moyplays', label: 'reymit.ir/moyplays' };
+  const crypto = { href: 'https://donatr.ee/moy', label: 'donatr.ee/moy' };
+  const cardIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6 15h4"/></svg>';
+  const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.3-4.5-9.4-8.9C1.1 8.2 3.1 4.6 6.7 4.6c2.2 0 3.9 1.2 5.3 3.1 1.4-1.9 3.1-3.1 5.3-3.1 3.6 0 5.6 3.6 4.1 6.8-2.1 4.4-9.4 8.9-9.4 8.9z"/></svg>';
+  const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+  const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+
+  setPage('donate', `<div class="page donate-page">
+    <section class="donate-hero">
+      <span class="donate-kicker">${pick('♥ Support the project', '♥ حمایت از پروژه')}</span>
+      <div class="donate-mark">${heart}</div>
+      <h1 class="donate-title">${pick('Support CineMoy', 'از CineMoy حمایت کنید')}</h1>
+      <p class="donate-lead">${pick(
+        'CineMoy is free, ad-free and built with love for movie nights. If it makes your evenings better, you can support its development with a donation — every contribution helps keep the project alive.',
+        'CineMoy رایگان و بدون تبلیغات است و با عشق برای شب‌های فیلم ساخته شده. اگر شب‌هایتان را بهتر می‌کند، می‌توانید با یک دونیت از توسعه‌اش حمایت کنید — هر کمکی پروژه را زنده نگه می‌دارد.',
+      )}</p>
+      <div class="donate-pills">
+        <span>${check}${pick('Free to use', 'رایگان برای استفاده')}</span>
+        <span>${check}${pick('No ads. No subscriptions. Just movies.', 'بدون تبلیغ. بدون اشتراک. فقط فیلم.')}</span>
+        <span>${check}${pick('With Farsi subtitles', 'با زیرنویس فارسی')}</span>
+      </div>
+    </section>
+
+    <div class="donate-grid">
+      <article class="donate-card rial">
+        <div class="donate-card-top">
+          <span class="donate-tag">${pick('Iran · Rial', 'ایران · ریالی')}</span>
+          <span class="donate-icon">${cardIcon}</span>
+        </div>
+        <h2>${pick('Rial donation', 'دونیت ریالی')}</h2>
+        <a class="donate-url" href="${rial.href}" target="_blank" rel="noopener"><span>${rial.label}</span>${arrow}</a>
+        <p>${pick('For viewers in Iran — quick and easy payment in Rials.', 'برای کاربران داخل ایران — پرداخت سریع و آسان با ریال.')}</p>
+        <div class="donate-actions">
+          <a class="donate-btn" href="${rial.href}" target="_blank" rel="noopener">${heart}<span>${pick('Donate in Rials', 'حمایت با ریال')}</span></a>
+          <button type="button" class="donate-copy focusable" data-copy="${rial.href}">${ICON.copy}<span>${pick('Copy link', 'کپی لینک')}</span></button>
+        </div>
+      </article>
+
+      <article class="donate-card crypto">
+        <div class="donate-card-top">
+          <span class="donate-tag">${pick('Worldwide · Crypto', 'جهانی · کریپتو')}</span>
+          <span class="donate-icon btc">₿</span>
+        </div>
+        <h2>${pick('Crypto donation', 'دونیت کریپتویی')}</h2>
+        <a class="donate-url" href="${crypto.href}" target="_blank" rel="noopener"><span>${crypto.label}</span>${arrow}</a>
+        <p>${pick('For everyone, everywhere — support with Bitcoin and other cryptocurrencies.', 'برای همه‌جای دنیا — حمایت با بیت‌کوین و ارزهای دیجیتال دیگر.')}</p>
+        <div class="donate-actions">
+          <a class="donate-btn" href="${crypto.href}" target="_blank" rel="noopener"><span class="btc">₿</span><span>${pick('Donate with crypto', 'حمایت با کریپتو')}</span></a>
+          <button type="button" class="donate-copy focusable" data-copy="${crypto.href}">${ICON.copy}<span>${pick('Copy link', 'کپی لینک')}</span></button>
+        </div>
+      </article>
+    </div>
+
+    <footer class="donate-note">
+      <span class="donate-note-icon">${heart}</span>
+      <div>
+        <strong>${pick('Thank you for supporting CineMoy', 'ممنون که از CineMoy حمایت می‌کنید')}</strong>
+        <p>${pick('Every donation goes toward development time, servers and subtitle sources. Thank you for watching.', 'هر دونیت صرف زمان توسعه، سرورها و منابع زیرنویس می‌شود. ممنون که CineMoy را تماشا می‌کنید.')}</p>
+      </div>
+    </footer>
+  </div>`);
+  view.querySelectorAll('[data-copy]').forEach(btn => btn.onclick = () => copyText(btn.dataset.copy));
+}
+
 // ---- grid page ("See all")
 const GRID_SORT_MODES = ['default', 'rating-desc', 'year-desc', 'year-asc', 'name-asc', 'name-desc'];
 async function browse(type, list, genre) {
   setTab(type);
-  const labelMap = { year: `New ${type === 'movie' ? 'movies' : 'series'} of ${genre || YEAR}`, imdbRating: `Top rated ${genre ? genre + ' ' : ''}${type === 'movie' ? 'movies' : 'series'} (IMDb)` };
-  const title = labelMap[list] || `${genre || 'Popular'} ${type === 'movie' ? 'movies' : 'series'}`;
+  const kind = type === 'movie' ? T('Movies') : T('Series');
+  const year = genre || YEAR;
+  let title;
+  if (list === 'year') title = T(type === 'movie' ? 'New movies of {year}' : 'New series of {year}', { year });
+  else if (list === 'imdbRating') title = (genre ? `${T(genre)} — ` : '') + T(type === 'movie' ? 'Top rated movies (IMDb)' : 'Top rated series (IMDb)');
+  else if (isFa()) title = `${genre ? T(genre) : T('Popular')} — ${kind}`;
+  else title = `${genre || 'Popular'} ${type === 'movie' ? 'movies' : 'series'}`;
   const memo = navMemory.get(hashKey());
   if (memo) memo.focused = false;
   let sort = GRID_SORT_MODES.includes(store.get('gridSort', 'default')) ? store.get('gridSort', 'default') : 'default';
@@ -563,15 +686,15 @@ async function browse(type, list, genre) {
     if (!gridEl) {
       const sorted = sortItems(items, sort, defaultOrder);
       gridWrap.innerHTML = `<div class="grid">${sorted.map(poster).join('')}</div>
-        ${more.length ? '<button class="pill more focusable" id="moreBtn">Load more</button>' : ''}`;
+        ${more.length ? `<button class="pill more focusable" id="moreBtn">${T('Load more')}</button>` : ''}`;
     } else {
       const sorted = sortItems(items, sort, defaultOrder);
       const existing = new Set([...gridEl.children].map(c => c.dataset.key));
       const frag = document.createRange().createContextualFragment(fresh.filter(m => !existing.has(`${m.type}:${m.id}`)).map(poster).join(''));
       gridEl.append(frag);
-      reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`), SORT_LABELS[sort]);
+      reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`), sortLabel(sort));
       let btn = $('#moreBtn');
-      if (more.length && !btn) gridWrap.insertAdjacentHTML('beforeend', '<button class="pill more focusable" id="moreBtn">Load more</button>');
+      if (more.length && !btn) gridWrap.insertAdjacentHTML('beforeend', `<button class="pill more focusable" id="moreBtn">${T('Load more')}</button>`);
       else if (!more.length && btn) btn.remove();
     }
     const btn = $('#moreBtn');
@@ -603,7 +726,7 @@ async function browse(type, list, genre) {
     });
     btn.focus();
     reloadSorted().catch(e => {
-      if ($('#grid')) $('#grid').innerHTML = `<div class="error">Could not load: ${esc(e.message)}</div>`;
+      if ($('#grid')) $('#grid').innerHTML = `<div class="error">${esc(T('Could not load: {error}', { error: e.message }))}</div>`;
     });
   });
 
@@ -612,7 +735,7 @@ async function browse(type, list, genre) {
     await reloadSorted(memo ? memo.count : 0);
     if (memo && $('#grid')?.isConnected) { scrollTo(0, memo.y); restoreIn(view, memo); }
   } catch (e) {
-    if ($('#grid')) $('#grid').innerHTML = `<div class="error">Could not load: ${esc(e.message)}</div>`;
+    if ($('#grid')) $('#grid').innerHTML = `<div class="error">${esc(T('Could not load: {error}', { error: e.message }))}</div>`;
   }
 }
 
@@ -635,31 +758,31 @@ async function discoverPage() {
 
   setPage('discover', `<div class="page">
     <div class="page-head">
-      <h1 class="page-title">Discover</h1>
+      <h1 class="page-title">${T('Discover')}</h1>
       ${sortBarHtml(GRID_SORT_MODES, state.sort)}
     </div>
     <p id="sortStatus" role="status" class="visually-hidden"></p>
     <div class="discover-panel" id="discPanel">
       <div class="filter-row">
-        <span class="sort-label">Type</span>
+        <span class="sort-label">${T('Type')}</span>
         <div class="filter-chips" id="discType">
-          <button type="button" class="chip focusable ${state.type === 'movie' ? 'active' : ''}" data-type="movie">Movies</button>
-          <button type="button" class="chip focusable ${state.type === 'series' ? 'active' : ''}" data-type="series">Series</button>
+          <button type="button" class="chip focusable ${state.type === 'movie' ? 'active' : ''}" data-type="movie">${T('Movies')}</button>
+          <button type="button" class="chip focusable ${state.type === 'series' ? 'active' : ''}" data-type="series">${T('Series')}</button>
         </div>
       </div>
       <div class="filter-row">
-        <span class="sort-label">Genre</span>
+        <span class="sort-label">${T('Genre')}</span>
         <div class="filter-chips" id="discGenre">
-          <button type="button" class="chip focusable ${state.genre === '' ? 'active' : ''}" data-genre="">All</button>
-          ${DISCOVER_GENRES.map(g => `<button type="button" class="chip focusable ${state.genre === g ? 'active' : ''}" data-genre="${esc(g)}">${esc(g)}</button>`).join('')}
+          <button type="button" class="chip focusable ${state.genre === '' ? 'active' : ''}" data-genre="">${T('All')}</button>
+          ${DISCOVER_GENRES.map(g => `<button type="button" class="chip focusable ${state.genre === g ? 'active' : ''}" data-genre="${esc(g)}">${esc(T(g))}</button>`).join('')}
         </div>
       </div>
       <div class="filter-row">
-        <span class="sort-label">Year</span>
+        <span class="sort-label">${T('Year')}</span>
         <div class="filter-chips" id="discYear">
-          ${quickYears.map(y => `<button type="button" class="chip focusable ${state.year === y ? 'active' : ''}" data-year="${y}">${y || 'Any'}</button>`).join('')}
-          <select id="discYearSel" class="filter-select focusable" aria-label="Specific year">
-            <option value="">All years…</option>
+          ${quickYears.map(y => `<button type="button" class="chip focusable ${state.year === y ? 'active' : ''}" data-year="${y}">${y || T('Any')}</button>`).join('')}
+          <select id="discYearSel" class="filter-select focusable" aria-label="${esc(T('Specific year'))}">
+            <option value="">${T('All years…')}</option>
             ${allYears.map(y => `<option value="${y}" ${state.year === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
         </div>
@@ -704,32 +827,32 @@ async function discoverPage() {
     if (!gridWrap) return;
     const metaEl = $('#discMeta');
     if (metaEl) {
-      const parts = [state.type === 'series' ? 'Series' : 'Movies', state.genre || 'All genres', state.year || 'All years'];
-      metaEl.textContent = `${parts.join(' · ')} — ${items.length} title${items.length === 1 ? '' : 's'}${hasMore ? '+' : ''}`;
+      const parts = [state.type === 'series' ? T('Series') : T('Movies'), state.genre ? T(state.genre) : T('All genres'), state.year || T('All years')];
+      metaEl.textContent = `${parts.join(' · ')} — ${T('{count} titles', { count: items.length })}${hasMore ? '+' : ''}`;
     }
     if (!items.length) {
-      gridWrap.innerHTML = `<div class="empty">No ${state.type === 'series' ? 'series' : 'movies'} found matching these filters.${hasMore ? ' Try loading more or clearing a filter.' : ''}</div>
-        ${hasMore ? '<button class="pill more focusable" id="moreBtn">Search deeper</button>' : ''}`;
+      gridWrap.innerHTML = `<div class="empty">${esc(T('No {type} found matching these filters.', { type: state.type === 'series' ? T('Series') : T('Movies') }))}${hasMore ? ' ' + esc(T('Try loading more or clearing a filter.')) : ''}</div>
+        ${hasMore ? `<button class="pill more focusable" id="moreBtn">${T('Search deeper')}</button>` : ''}`;
     } else {
       const sorted = sortItems(items, state.sort, defaultOrder);
       let gridEl = gridWrap.querySelector('.grid:not(.skeleton-grid)');
       if (!gridEl) {
         gridWrap.innerHTML = `<div class="grid">${sorted.map(poster).join('')}</div>
-          ${hasMore ? '<button class="pill more focusable" id="moreBtn">Load more</button>' : ''}`;
+          ${hasMore ? `<button class="pill more focusable" id="moreBtn">${T('Load more')}</button>` : ''}`;
       } else {
         const existing = new Set([...gridEl.children].map(c => c.dataset.key));
         const frag = document.createRange().createContextualFragment(fresh.filter(m => !existing.has(`${m.type}:${m.id}`)).map(poster).join(''));
         gridEl.append(frag);
-        reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`), SORT_LABELS[state.sort]);
+        reorderDomNodes(gridEl, sorted.map(m => `${m.type}:${m.id}`), sortLabel(state.sort));
         let btn = $('#moreBtn');
-        if (hasMore && !btn) gridWrap.insertAdjacentHTML('beforeend', '<button class="pill more focusable" id="moreBtn">Load more</button>');
+        if (hasMore && !btn) gridWrap.insertAdjacentHTML('beforeend', `<button class="pill more focusable" id="moreBtn">${T('Load more')}</button>`);
         else if (!hasMore && btn) btn.remove();
       }
     }
     const btn = $('#moreBtn');
     if (btn) btn.onclick = async () => {
       btn.disabled = true;
-      btn.textContent = 'Loading…';
+      btn.textContent = T('Loading…');
       try {
         const added = await fetchBatch(discToken, items.length + 24);
         if (added === null) return;
@@ -737,7 +860,7 @@ async function discoverPage() {
         const firstNew = added[0];
         (firstNew && gridWrap.querySelector(`[data-key="${CSS.escape(`${firstNew.type}:${firstNew.id}`)}"]`) || gridWrap.querySelector('.poster-card'))?.focus();
       } catch (e) {
-        toast('Could not load more: ' + e.message);
+        toast(T('Could not load more: {error}', { error: e.message }));
       }
     };
   };
@@ -750,14 +873,14 @@ async function discoverPage() {
     defaultOrder.clear();
     const gridWrap = $('#grid');
     if (gridWrap) gridWrap.innerHTML = skeletonGrid(18);
-    if ($('#discMeta')) $('#discMeta').textContent = 'Loading…';
+    if ($('#discMeta')) $('#discMeta').textContent = T('Loading…');
     const want = minItems || (state.sort === 'default' ? 1 : 90);
     try {
       const added = await fetchBatch(token, want);
       if (added === null) return;
       renderGrid(added);
     } catch (e) {
-      if (token === discToken && $('#grid')) $('#grid').innerHTML = `<div class="error">Could not load: ${esc(e.message)}</div>`;
+      if (token === discToken && $('#grid')) $('#grid').innerHTML = `<div class="error">${esc(T('Could not load: {error}', { error: e.message }))}</div>`;
     }
   };
 
@@ -832,8 +955,8 @@ async function search(q) {
         ${(movies.length || series.length) ? sortBarHtml(GRID_SORT_MODES, sort) : ''}
       </div>
       <p id="sortStatus" role="status" class="visually-hidden"></p>
-      <h2>Movies</h2>${sortedMovies.length ? `<div class="grid" id="searchMovies">${sortedMovies.map(poster).join('')}</div>` : '<div class="empty">No movies found</div>'}
-      <h2>Series</h2>${sortedSeries.length ? `<div class="grid" id="searchSeries">${sortedSeries.map(poster).join('')}</div>` : '<div class="empty">No series found</div>'}`;
+      <h2>${T('Movies')}</h2>${sortedMovies.length ? `<div class="grid" id="searchMovies">${sortedMovies.map(poster).join('')}</div>` : `<div class="empty">${T('No movies found')}</div>`}
+      <h2>${T('Series')}</h2>${sortedSeries.length ? `<div class="grid" id="searchSeries">${sortedSeries.map(poster).join('')}</div>` : `<div class="empty">${T('No series found')}</div>`}`;
     $('.page').querySelectorAll('.sort-chip').forEach(btn => btn.onclick = () => {
       sort = btn.dataset.sort;
       store.set('gridSort', sort);
@@ -842,14 +965,14 @@ async function search(q) {
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', on);
       });
-      if ($('#searchMovies')) reorderDomNodes($('#searchMovies'), sortItems(movies, sort, movieOrder).map(m => `${m.type}:${m.id}`), SORT_LABELS[sort]);
+      if ($('#searchMovies')) reorderDomNodes($('#searchMovies'), sortItems(movies, sort, movieOrder).map(m => `${m.type}:${m.id}`), sortLabel(sort));
       if ($('#searchSeries')) reorderDomNodes($('#searchSeries'), sortItems(series, sort, seriesOrder).map(m => `${m.type}:${m.id}`));
       btn.focus();
     });
     if (focusResults) { focusResults = false; ($('.page .poster-card') || $('.page .sort-chip'))?.focus(); }
     else if (memo) { scrollTo(0, memo.y); restoreIn(view, memo); }
   } catch (e) {
-    if (token === searchToken && view.dataset.page === 'search') $('.page').innerHTML = `<div class="error">Search failed: ${esc(e.message)}</div>`;
+    if (token === searchToken && view.dataset.page === 'search') $('.page').innerHTML = `<div class="error">${esc(T('Search failed: {error}', { error: e.message }))}</div>`;
   }
 }
 
@@ -863,7 +986,7 @@ function libraryPage(id) {
   let cur = library.get(id) || library.lists()[0];
   let editing = false;
   setPage('library', `<div class="page library">
-    <h1 class="page-title">My List</h1>
+    <h1 class="page-title">${T('My List')}</h1>
     <div class="chips lib-tabs" id="libTabs" role="tablist"></div>
     <div class="lib-bar" id="libBar"></div>
     <p id="sortStatus" role="status" class="visually-hidden"></p>
@@ -879,24 +1002,24 @@ function libraryPage(id) {
     let sort = store.get('libSort', 'added');
     if (!LIB_SORT_MODES.includes(sort)) sort = 'added';
     $('#libTabs').innerHTML = library.lists().map(l => `<button class="chip focusable ${l.id === cur.id ? 'active' : ''}" role="tab" aria-selected="${l.id === cur.id}" data-list="${esc(l.id)}">
-        ${l.id === 'fav' ? ICON.heart : ''}${esc(l.name)}<span class="n">${l.items.length}</span></button>`).join('')
-      + `<button class="chip focusable add" id="libNew">${ICON.plus}New list</button>`;
+        ${l.id === 'fav' ? ICON.heart : ''}${esc(listLabel(l))}<span class="n">${l.items.length}</span></button>`).join('')
+      + `<button class="chip focusable add" id="libNew">${ICON.plus}${T('New list')}</button>`;
     $('#libBar').innerHTML = `
       ${cur.items.length ? sortBarHtml(LIB_SORT_MODES, sort) : ''}
       <span class="spacer"></span>
-      ${cur.items.length ? `<button class="pill focusable ${editing ? 'primary' : ''}" id="libEdit">${editing ? 'Done' : 'Remove titles'}</button>` : ''}
-      ${cur.id !== 'fav' ? '<button class="pill focusable" id="libRename">Rename</button><button class="pill focusable danger" id="libDelete">Delete list</button>' : ''}`;
+      ${cur.items.length ? `<button class="pill focusable ${editing ? 'primary' : ''}" id="libEdit">${editing ? T('Done') : T('Remove titles')}</button>` : ''}
+      ${cur.id !== 'fav' ? `<button class="pill focusable" id="libRename">${T('Rename')}</button><button class="pill focusable danger" id="libDelete">${T('Delete list')}</button>` : ''}`;
     const items = sortItems(cur.items, sort);
     $('#libGrid').innerHTML = items.length
       ? `<div class="grid ${editing ? 'editing' : ''}" id="libCards">${items.map(m => (editing ? removable(m) : poster(m))).join('')}</div>`
       : `<div class="lib-empty">${cur.id === 'fav' ? ICON.heart : ICON.bookmark}
-          <h2>${cur.id === 'fav' ? 'No favorites yet' : `“${esc(cur.name)}” is empty`}</h2>
-          <p>${cur.id === 'fav' ? 'Open any movie or series and press <b>Favorite</b> to keep it here.' : 'Open any movie or series and press <b>Add to list</b>.'}</p>
-          <a class="pill primary focusable" href="#/">Find something to watch</a></div>`;
+          <h2>${cur.id === 'fav' ? T('No favorites yet') : T('“{name}” is empty', { name: listLabel(cur) })}</h2>
+          <p>${cur.id === 'fav' ? T('Open any movie or series and press <b>Favorite</b> to keep it here.') : T('Open any movie or series and press <b>Add to list</b>.')}</p>
+          <a class="pill primary focusable" href="#/">${T('Find something to watch')}</a></div>`;
 
     $('#libTabs').querySelectorAll('[data-list]').forEach(b => b.onclick = () => { show(library.get(b.dataset.list)); $(`#libTabs [data-list="${CSS.escape(cur.id)}"]`)?.focus(); });
     $('#libNew').onclick = async () => {
-      const name = await ask({ title: 'New list', value: '', ok: 'Create', placeholder: 'e.g. Weekend movies' });
+      const name = await ask({ title: T('New list'), value: '', ok: T('Create'), placeholder: T('e.g. Weekend movies') });
       if (name) { show(library.create(name)); $(`#libTabs [data-list="${CSS.escape(cur.id)}"]`)?.focus(); } else $('#libNew')?.focus();
     };
     $('#libBar').querySelectorAll('.sort-chip').forEach(btn => btn.onclick = () => {
@@ -907,29 +1030,33 @@ function libraryPage(id) {
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', on);
       });
-      reorderDomNodes($('#libCards'), sortItems(cur.items, sort).map(m => `${m.type}:${m.id}`), SORT_LABELS[sort]);
+      reorderDomNodes($('#libCards'), sortItems(cur.items, sort).map(m => `${m.type}:${m.id}`), sortLabel(sort));
       btn.focus();
     });
     if ($('#libEdit')) $('#libEdit').onclick = () => { editing = !editing; render('#libEdit'); };
     if ($('#libRename')) $('#libRename').onclick = async () => {
-      const name = await ask({ title: 'Rename list', value: cur.name, ok: 'Save' });
+      const name = await ask({ title: T('Rename list'), value: cur.name, ok: T('Save') });
       if (name) library.rename(cur.id, name);
       render('#libRename');
     };
     if ($('#libDelete')) $('#libDelete').onclick = async () => {
-      const ok = await ask({ title: `Delete “${cur.name}”?`, text: cur.items.length ? `Its ${cur.items.length} title${cur.items.length === 1 ? '' : 's'} stay in your other lists.` : 'The list is empty.', ok: 'Delete', danger: true });
+      const ok = await ask({
+        title: T('Delete “{name}”?', { name: listLabel(cur) }),
+        text: cur.items.length ? T('Its {count} titles stay in your other lists.', { count: cur.items.length }) : T('The list is empty.'),
+        ok: T('Delete'), danger: true,
+      });
       if (!ok) return $('#libDelete')?.focus();
-      const name = cur.name;
+      const name = listLabel(cur);
       library.remove(cur.id);
       show(library.get('fav'));
       $('#libTabs .chip.active')?.focus();
-      toast(`Deleted “${name}”`);
+      toast(T('Deleted “{name}”', { name }));
     };
     $('#libGrid').querySelectorAll('.removable').forEach((b, i) => b.onclick = () => {
       const m = cur.items.find(x => `${x.type}:${x.id}` === b.dataset.key);
       if (!m) return;
       library.toggle(cur.id, m);
-      toast(`Removed “${m.name}”`, 2200);
+      toast(T('Removed “{name}”', { name: m.name }), 2200);
       if (!cur.items.length) editing = false;
       render();
       const cards = $('#libGrid').querySelectorAll('.removable');
@@ -940,21 +1067,21 @@ function libraryPage(id) {
   render();
   if (memo) { scrollTo(0, memo.y); restoreIn(view, memo); }
 }
-const removable = m => `<button class="poster-card removable focusable" data-key="${esc(`${m.type}:${m.id}`)}" aria-label="Remove ${esc(m.name)}">
+const removable = m => `<button class="poster-card removable focusable" data-key="${esc(`${m.type}:${m.id}`)}" aria-label="${esc(T('Remove {name}', { name: m.name }))}">
     <div class="poster-art">${m.poster ? lazyImg(m.poster) : ''}<span class="remove-x">${ICON.x}</span></div>
     <div class="poster-name">${esc(m.name)}</div>
     <div class="poster-sub">${esc(m.year || '')}</div>
   </button>`;
 
 // Small modal for a name or a yes/no question. Resolves to the text, true, or null (cancelled).
-function ask({ title, text = '', value, ok = 'OK', danger = false, placeholder = '' }) {
+function ask({ title, text = '', value, ok = T('OK'), danger = false, placeholder = '' }) {
   const d = $('#ask');
   const withInput = value !== undefined;
   d.innerHTML = `<form id="askForm">
     <h1 id="askTitle" style="margin-top:0;font-size:1.3rem">${esc(title)}</h1>
     ${text ? `<p class="muted">${esc(text)}</p>` : ''}
     ${withInput ? kbRowHtml(`<input id="askInput" class="focusable" maxlength="120" autocomplete="off" value="${esc(value)}" placeholder="${esc(placeholder)}">`, 'askInput', title) : ''}
-    <div class="actions"><button type="button" class="pill focusable" id="askCancel">Cancel</button>
+    <div class="actions"><button type="button" class="pill focusable" id="askCancel">${T('Cancel')}</button>
       <button class="pill primary focusable ${danger ? 'danger' : ''}" id="askOk">${esc(ok)}</button></div></form>`;
   return new Promise(resolve => {
     let result = null;
@@ -981,20 +1108,20 @@ function openListPicker(meta, onChange) {
   d.onclose = () => { d.onclose = null; $('#listBtn')?.focus(); };
   const render = focusId => {
     const lists = library.lists().filter(l => l.id !== 'fav');
-    d.innerHTML = `<h1 id="askTitle" style="margin-top:0;font-size:1.3rem">Add to list</h1>
+    d.innerHTML = `<h1 id="askTitle" style="margin-top:0;font-size:1.3rem">${T('Add to list')}</h1>
       <p class="muted" style="margin-top:-.4rem">${esc(meta.name)}</p>
       <div class="pick">${lists.map(l => {
         const on = library.has(l.id, meta);
         return `<button class="opt focusable ${on ? 'active' : ''}" data-list="${esc(l.id)}" role="checkbox" aria-checked="${on}">
-          <span class="box">${on ? ICON.check : ''}</span><span class="t">${esc(l.name)}</span><span class="p">${l.items.length}</span></button>`;
+          <span class="box">${on ? ICON.check : ''}</span><span class="t">${esc(listLabel(l))}</span><span class="p">${l.items.length}</span></button>`;
       }).join('')}</div>
-      <form class="pick-new" id="pickNew">${kbRowHtml('<input id="pickName" class="focusable" maxlength="40" autocomplete="off" placeholder="New list name">', 'pickName', 'New list name')}
-        <button class="pill focusable">${ICON.plus}Create</button></form>
-      <div class="actions"><button class="pill primary focusable" id="pickDone">Done</button></div>`;
+      <form class="pick-new" id="pickNew">${kbRowHtml(`<input id="pickName" class="focusable" maxlength="40" autocomplete="off" placeholder="${esc(T('New list name'))}">`, 'pickName', T('New list name'))}
+        <button class="pill focusable">${ICON.plus}${T('Create')}</button></form>
+      <div class="actions"><button class="pill primary focusable" id="pickDone">${T('Done')}</button></div>`;
     bindKbTriggers(d);
     d.querySelectorAll('[data-list]').forEach(b => b.onclick = () => {
       const on = library.toggle(b.dataset.list, meta);
-      toast(`${on ? 'Added to' : 'Removed from'} ${library.get(b.dataset.list).name}`, 1800);
+      toast(T(on ? 'Added to {name}' : 'Removed from {name}', { name: listLabel(library.get(b.dataset.list)) }), 1800);
       onChange();
       render(b.dataset.list);
     });
@@ -1004,7 +1131,7 @@ function openListPicker(meta, onChange) {
       if (!name) return $('#pickName').focus();
       const l = library.create(name);
       library.toggle(l.id, meta);
-      toast(`Added to ${name}`, 1800);
+      toast(T('Added to {name}', { name }), 1800);
       onChange();
       render(l.id);
     };
@@ -1050,7 +1177,7 @@ function toggleTvPin(meta) {
   } else {
     syncTvHomeChannels();
   }
-  toast(added ? 'Added to TV Home quick access' : 'Removed from TV Home quick access', 2200);
+  toast(added ? T('Added to TV Home quick access') : T('Removed from TV Home quick access'), 2200);
 }
 
 async function refreshDlBadge() {
@@ -1090,10 +1217,10 @@ async function startDownload(meta, video, stream) {
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-    toast(`Downloading “${meta.name}”`, 2600);
+    toast(T('Downloading “{name}”', { name: meta.name }), 2600);
     refreshDlBadge();
   } catch (e) {
-    toast('Download failed: ' + e.message, 4500);
+    toast(T('Download failed: {error}', { error: e.message }), 4500);
   }
 }
 
@@ -1102,7 +1229,7 @@ async function downloadsPage() {
   setTab('downloads');
   clearInterval(dlTimer);
   setPage('downloads', `<div class="page">
-    <div class="page-head"><h1 class="page-title">Downloads</h1></div>
+    <div class="page-head"><h1 class="page-title">${T('Downloads')}</h1></div>
     <div id="dlList"><div class="skeleton" style="height:5.5rem"></div></div></div>`);
 
   const render = async () => {
@@ -1115,19 +1242,19 @@ async function downloadsPage() {
       if (dot) dot.hidden = !list.some(d => d.state === 'downloading' || d.state === 'connecting');
       if (!list.length) {
         box.innerHTML = `<div class="lib-empty">${ICON.download}
-          <h2>No downloads yet</h2>
-          <p>Open any movie or series and click the download icon next to a source to save it for offline playback.</p>
-          <a class="pill primary focusable" href="#/">Browse titles</a></div>`;
+          <h2>${T('No downloads yet')}</h2>
+          <p>${T('Open any movie or series and click the download icon next to a source to save it for offline playback.')}</p>
+          <a class="pill primary focusable" href="#/">${T('Browse titles')}</a></div>`;
         return;
       }
       const focusedKey = document.activeElement?.dataset?.dlAct && `${document.activeElement.dataset.dlAct}:${document.activeElement.dataset.id}`;
       box.innerHTML = `<div class="dl-list">${list.map(d => {
         const pct = Math.round((d.progress || 0) * 100);
-        const stateLabel = d.state === 'completed' ? `Ready offline · ${fmtBytes(d.totalBytes || d.downloaded)}`
-          : d.state === 'downloading' ? `${pct}% · ${fmtSpeed(d.speed)} · ${fmtBytes(d.downloaded)} / ${fmtBytes(d.totalBytes)}`
-          : d.state === 'connecting' ? 'Connecting to peers…'
-          : d.state === 'error' ? `Error: ${d.error || 'Failed'}`
-          : `Paused · ${pct}% · ${fmtBytes(d.downloaded)} / ${fmtBytes(d.totalBytes)}`;
+        const stateLabel = d.state === 'completed' ? T('Ready offline · {size}', { size: fmtBytes(d.totalBytes || d.downloaded) })
+          : d.state === 'downloading' ? T('{pct}% · {speed} · {downloaded} / {total}', { pct, speed: fmtSpeed(d.speed), downloaded: fmtBytes(d.downloaded), total: fmtBytes(d.totalBytes) })
+          : d.state === 'connecting' ? T('Connecting to peers…')
+          : d.state === 'error' ? T('Error: {error}', { error: d.error || T('Failed') })
+          : T('Paused · {pct}% · {downloaded} / {total}', { pct, downloaded: fmtBytes(d.downloaded), total: fmtBytes(d.totalBytes) });
         return `<div class="dl-card" data-dl="${esc(d.id)}">
           <div class="dl-art">${d.poster ? lazyImg(d.poster) : ''}</div>
           <div class="dl-info">
@@ -1136,12 +1263,12 @@ async function downloadsPage() {
             ${d.state !== 'completed' ? `<div class="dl-bar"><i style="width:${pct}%"></i></div>` : ''}
           </div>
           <div class="dl-acts">
-            ${d.state === 'completed' ? `<button class="pill primary focusable" data-dl-act="play" data-id="${esc(d.id)}">▶ Play</button>
-              <a class="pill focusable" href="${esc(api(`/api/downloads/${d.id}/file`))}" download>Save file</a>`
+            ${d.state === 'completed' ? `<button class="pill primary focusable" data-dl-act="play" data-id="${esc(d.id)}">▶ ${T('Play')}</button>
+              <a class="pill focusable" href="${esc(api(`/api/downloads/${d.id}/file`))}" download>${T('Save file')}</a>`
               : (d.state === 'downloading' || d.state === 'connecting')
-                ? `<button class="pill focusable" data-dl-act="pause" data-id="${esc(d.id)}">Pause</button>`
-                : `<button class="pill primary focusable" data-dl-act="resume" data-id="${esc(d.id)}">Resume</button>`}
-            <button class="pill danger focusable" data-dl-act="del" data-id="${esc(d.id)}">Delete</button>
+                ? `<button class="pill focusable" data-dl-act="pause" data-id="${esc(d.id)}">${T('Pause')}</button>`
+                : `<button class="pill primary focusable" data-dl-act="resume" data-id="${esc(d.id)}">${T('Resume')}</button>`}
+            <button class="pill danger focusable" data-dl-act="del" data-id="${esc(d.id)}">${T('Delete')}</button>
           </div>
         </div>`;
       }).join('')}</div>`;
@@ -1159,7 +1286,7 @@ async function downloadsPage() {
         }
         if (act === 'pause') await fetch(api(`/api/downloads/${id}/pause`), { method: 'POST' });
         else if (act === 'resume') await fetch(api(`/api/downloads/${id}/resume`), { method: 'POST' });
-        else if (act === 'del') { await fetch(api(`/api/downloads/${id}`), { method: 'DELETE' }); toast('Download removed', 2000); }
+        else if (act === 'del') { await fetch(api(`/api/downloads/${id}`), { method: 'DELETE' }); toast(T('Download removed'), 2000); }
         render();
       });
       if (focusedKey) {
@@ -1167,7 +1294,7 @@ async function downloadsPage() {
         box.querySelector(`[data-dl-act="${CSS.escape(a)}"][data-id="${CSS.escape(i)}"]`)?.focus();
       }
     } catch (e) {
-      if ($('#dlList')) $('#dlList').innerHTML = `<div class="error">Could not load downloads: ${esc(e.message)}</div>`;
+      if ($('#dlList')) $('#dlList').innerHTML = `<div class="error">${esc(T('Could not load downloads: {error}', { error: e.message }))}</div>`;
     }
   };
   await render();
@@ -1181,12 +1308,12 @@ function renderLibActions(meta) {
   const showTvPin = !!window.CineMoyAndroid?.isAndroidTv?.();
   const pinned = showTvPin && isTvPinned(meta);
   box.innerHTML = `
-    <button class="pill ghost lib-btn focusable ${fav ? 'on' : ''}" id="favBtn" aria-pressed="${fav}">${ICON.heart}<span>${fav ? 'Favorited' : 'Favorite'}</span></button>
-    <button class="pill ghost lib-btn focusable ${lists.length ? 'on' : ''}" id="listBtn">${ICON.bookmark}<span>${lists.length === 1 ? esc(lists[0].name) : lists.length ? `In ${lists.length} lists` : 'Add to list'}</span></button>
-    ${showTvPin ? `<button class="pill ghost lib-btn focusable ${pinned ? 'on' : ''}" id="tvHomeBtn" aria-pressed="${pinned}">${ICON.tv}<span>${pinned ? 'On TV Home' : 'Add to TV Home'}</span></button>` : ''}`;
+    <button class="pill ghost lib-btn focusable ${fav ? 'on' : ''}" id="favBtn" aria-pressed="${fav}">${ICON.heart}<span>${fav ? T('Favorited') : T('Favorite')}</span></button>
+    <button class="pill ghost lib-btn focusable ${lists.length ? 'on' : ''}" id="listBtn">${ICON.bookmark}<span>${lists.length === 1 ? esc(listLabel(lists[0])) : lists.length ? T('In {count} lists', { count: lists.length }) : T('Add to list')}</span></button>
+    ${showTvPin ? `<button class="pill ghost lib-btn focusable ${pinned ? 'on' : ''}" id="tvHomeBtn" aria-pressed="${pinned}">${ICON.tv}<span>${pinned ? T('On TV Home') : T('Add to TV Home')}</span></button>` : ''}`;
   $('#favBtn').onclick = () => {
     const on = library.toggle('fav', meta);
-    toast(on ? 'Added to Favorites' : 'Removed from Favorites', 1800);
+    toast(on ? T('Added to Favorites') : T('Removed from Favorites'), 1800);
     renderLibActions(meta);
     $('#favBtn').classList.add('just');
     $('#favBtn').focus();
@@ -1209,7 +1336,7 @@ function hdrLabel(s) {
   const dv = DV_RE.test(text);
   const h = text.match(HDR_RE)?.[1]?.toUpperCase().replace('HDR10PLUS', 'HDR10+');
   if (dv && h) return `DV · ${h}`;
-  if (dv) return 'Dolby Vision';
+  if (dv) return T('Dolby Vision');
   return h || '';
 }
 
@@ -1262,7 +1389,7 @@ async function detail(type, id, videoId) {
   if (!ready) setPage('detail', `<div class="detail"><section class="hero detail-hero"><div class="hero-info in"><div class="skeleton" style="height:3.5rem;width:22rem;max-width:80%"></div></div></section></div>`);
   let meta;
   try { meta = await metaP; }
-  catch (e) { setPage('detail', `<div class="page"><div class="error">Could not load title: ${esc(e.message)}</div></div>`); return; }
+  catch (e) { setPage('detail', `<div class="page"><div class="error">${esc(T('Could not load title: {error}', { error: e.message }))}</div></div>`); return; }
   if (location.hash.indexOf(`#/title/${type}/${encodeURIComponent(id)}`) !== 0) return; // navigated away meanwhile
 
   const saved = progress.get(meta.id);
@@ -1279,18 +1406,18 @@ async function detail(type, id, videoId) {
       </div>
     </section>
     <div class="detail-body ${type === 'series' ? 'split' : ''}">
-      ${type === 'series' ? '<div><h2>Episodes</h2><select class="season focusable" id="seasonSel"></select><div class="episodes" id="eps"></div></div>' : ''}
-      <div><h2 id="srcTitle">Sources</h2><div class="chips" id="qChips"></div><div class="sources" id="sources"></div></div>
+      ${type === 'series' ? `<div><h2>${T('Episodes')}</h2><select class="season focusable" id="seasonSel"></select><div class="episodes" id="eps"></div></div>` : ''}
+      <div><h2 id="srcTitle">${T('Sources')}</h2><div class="chips" id="qChips"></div><div class="sources" id="sources"></div></div>
     </div></div>`);
   renderLibActions(meta);
 
   if (type === 'movie') return loadSources(meta, null);
 
-  if (!meta.videos.length) { $('#sources').innerHTML = '<div class="empty">No episodes listed.</div>'; return; }
+  if (!meta.videos.length) { $('#sources').innerHTML = `<div class="empty">${T('No episodes listed.')}</div>`; return; }
   const seasons = [...new Set(meta.videos.map(v => v.season))];
   let current = meta.videos.find(v => v.id === videoId) || meta.videos.find(v => v.id === saved?.videoId) || meta.videos[0];
   const sel = $('#seasonSel');
-  sel.innerHTML = seasons.map(s => `<option value="${s}">Season ${s}</option>`).join('');
+  sel.innerHTML = seasons.map(s => `<option value="${s}">${T('Season {season}', { season: s })}</option>`).join('');
   sel.value = current.season;
 
   const renderEps = () => {
@@ -1298,7 +1425,7 @@ async function detail(type, id, videoId) {
     $('#eps').innerHTML = eps.map(v => `
       <button class="ep focusable ${v.id === current.id ? 'active' : ''}" data-id="${esc(v.id)}">
         <span class="ep-art">${v.thumbnail ? lazyImg(v.thumbnail) : ''}</span>
-        <div style="text-align:left"><div class="n">Episode ${v.episode}${v.released ? ' · ' + new Date(v.released).toLocaleDateString() : ''}</div><div>${esc(v.title || '')}</div></div>
+        <div style="text-align:left"><div class="n">${T('Episode {episode}', { episode: v.episode })}${v.released ? ' · ' + new Date(v.released).toLocaleDateString(isFa() ? 'fa-IR' : undefined) : ''}</div><div>${esc(v.title || '')}</div></div>
       </button>`).join('');
     $('#eps').querySelectorAll('.ep').forEach(b => b.onclick = () => {
       current = meta.videos.find(v => v.id === b.dataset.id);
@@ -1320,27 +1447,27 @@ async function loadSources(meta, video) {
   const actions = $('#heroActions');
   const videoId = video ? video.id : meta.id;
   const epLabel = video ? ` S${video.season} E${video.episode}` : '';
-  $('#srcTitle').textContent = video ? `Sources · S${video.season} E${video.episode}` : 'Sources';
+  $('#srcTitle').textContent = video ? T('Sources · S{season} E{episode}', { season: video.season, episode: video.episode }) : T('Sources');
   $('#qChips').innerHTML = '';
   box.innerHTML = Array.from({ length: 5 }, () => '<div class="skeleton" style="height:4.2rem"></div>').join('');
-  actions.innerHTML = `<button class="pill primary play-btn" disabled>Finding the best source…</button>`;
+  actions.innerHTML = `<button class="pill primary play-btn" disabled>${T('Finding the best source…')}</button>`;
   let list;
   try {
     list = await cachedJSON(streamsPath(meta.type, videoId), 5 * 60 * 1000);
   } catch (e) {
-    if (token === sourcesToken) { box.innerHTML = `<div class="error">Torrentio error: ${esc(e.message)}</div>`; actions.innerHTML = ''; }
+    if (token === sourcesToken) { box.innerHTML = `<div class="error">${esc(T('Torrentio error: {error}', { error: e.message }))}</div>`; actions.innerHTML = ''; }
     return;
   }
   if (token !== sourcesToken) return;
-  if (!list.length) { box.innerHTML = '<div class="empty">No sources found for this title.</div>'; actions.innerHTML = ''; return; }
+  if (!list.length) { box.innerHTML = `<div class="empty">${T('No sources found for this title.')}</div>`; actions.innerHTML = ''; return; }
 
   // One-click play: resume with the same source if there is saved progress for this video.
   const saved = progress.get(meta.id);
   const resume = saved?.videoId === videoId && saved.pos > 30 ? saved : null;
   const best = pickBest(list, { same: resume?.src });
   const facts = [qOf(best), best.size, best.infoHash ? `👤 ${best.seeders}` : '⚡ Debrid'].filter(Boolean).map(esc).join(' · ');
-  actions.innerHTML = `<button class="pill primary play-btn focusable" id="playBest">▶ ${resume ? `Resume${epLabel} · ${fmtTime(resume.pos)}` : `Play${epLabel}`}</button>
-    <button class="pill ghost lib-btn focusable" id="dlBest">${ICON.download}<span>Download</span></button>
+  actions.innerHTML = `<button class="pill primary play-btn focusable" id="playBest">▶ ${resume ? T('Resume{episode} · {time}', { episode: epLabel, time: fmtTime(resume.pos) }) : T('Play{episode}', { episode: epLabel })}</button>
+    <button class="pill ghost lib-btn focusable" id="dlBest">${ICON.download}<span>${T('Download')}</span></button>
     <span class="play-src">${facts}</span>`;
   $('#playBest').onclick = () => player.open({ meta, video, stream: best });
   $('#dlBest').onclick = () => startDownload(meta, video, best);
@@ -1360,22 +1487,22 @@ async function loadSources(meta, video) {
         <button class="src focusable" data-i="${idx}">
           <div class="q ${q === '4K' ? 'k4' : q === '1080p' ? 'p1080' : ''}">${q}</div>
           <div><div class="rel">${esc(s.release)}</div>
-            <div class="facts">${s === best ? '<span class="badge best">★ Best pick</span>' : ''}${hdr ? `<span class="badge hdr">${esc(hdr)}</span>` : ''}${s.size ? `<span>💾 ${esc(s.size)}</span>` : ''}${s.infoHash ? `<span class="seed">👤 ${s.seeders}</span>` : '<span class="seed">⚡ Debrid</span>'}
+            <div class="facts">${s === best ? `<span class="badge best">★ ${T('Best pick')}</span>` : ''}${hdr ? `<span class="badge hdr">${esc(hdr)}</span>` : ''}${s.size ? `<span>💾 ${esc(s.size)}</span>` : ''}${s.infoHash ? `<span class="seed">👤 ${s.seeders}</span>` : '<span class="seed">⚡ Debrid</span>'}
               ${s.source ? `<span>${esc(s.source)}</span>` : ''}
-              ${FARSI_AUDIO.test(s.release + s.filename) ? '<span class="badge fa">Farsi audio</span>' : ''}
-              ${isHardCodec(s) && !canPlayHardCodecs() ? '<span class="badge" title="Browsers usually cannot decode this codec. Install ffmpeg on the server.">may not play</span>' : ''}
+              ${FARSI_AUDIO.test(s.release + s.filename) ? `<span class="badge fa">${T('Farsi audio')}</span>` : ''}
+              ${isHardCodec(s) && !canPlayHardCodecs() ? `<span class="badge" title="${esc(T('Browsers usually cannot decode this codec. Install ffmpeg on the server.'))}">${T('may not play')}</span>` : ''}
             </div></div>
           <div class="muted">▶</div>
         </button>
-        <button class="src-dl focusable" data-dl-i="${idx}" title="Download" aria-label="Download ${esc(s.release)}">${ICON.download}</button>
-        <button class="src-copy focusable" data-copy-i="${idx}" title="Copy link" aria-label="Copy link for ${esc(s.release)}">${ICON.copy}</button>
+        <button class="src-dl focusable" data-dl-i="${idx}" title="${esc(T('Download'))}" aria-label="${esc(T('Download {name}', { name: s.release }))}">${ICON.download}</button>
+        <button class="src-copy focusable" data-copy-i="${idx}" title="${esc(T('Copy link'))}" aria-label="${esc(T('Copy link for {name}', { name: s.release }))}">${ICON.copy}</button>
       </div>`;
-    }).join('') || '<div class="empty">No sources in this quality.</div>';
+    }).join('') || `<div class="empty">${T('No sources in this quality.')}</div>`;
     box.querySelectorAll('.src').forEach(b => b.onclick = () => player.open({ meta, video, stream: list[b.dataset.i] }));
     box.querySelectorAll('.src-dl').forEach(b => b.onclick = () => startDownload(meta, video, list[b.dataset.dlI]));
     box.querySelectorAll('.src-copy').forEach(b => b.onclick = () => copyText(streamCopyUrl(list[b.dataset.copyI], meta, video)));
   };
-  $('#qChips').innerHTML = qualities.map(q => `<button class="chip focusable ${q === filter ? 'active' : ''}" data-q="${q}">${q}</button>`).join('');
+  $('#qChips').innerHTML = qualities.map(q => `<button class="chip focusable ${q === filter ? 'active' : ''}" data-q="${q}">${esc(T(q))}</button>`).join('');
   $('#qChips').querySelectorAll('.chip').forEach(c => c.onclick = () => {
     filter = c.dataset.q;
     $('#qChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === c));
@@ -1414,7 +1541,7 @@ const player = (() => {
     loading.hidden = false;
     loading.style.pointerEvents = 'auto';
     loading.innerHTML = `<div class="error" style="font-size:1.1rem">${esc(msg)}</div>
-      <button class="pill primary focusable" id="errBack">Choose another source</button>`;
+      <button class="pill primary focusable" id="errBack">${T('Choose another source')}</button>`;
     $('#errBack').onclick = close;
     $('#errBack').focus();
   }
@@ -1448,8 +1575,8 @@ const player = (() => {
     if (isCompat() || !serverConfig.ffmpeg) return false;
     const at = now();
     st.mode = 'compat';
-    toast(reason || 'Using compatibility mode (ffmpeg)');
-    showLoading('Converting video for this device…');
+    toast(reason || T('Using compatibility mode (ffmpeg)'));
+    showLoading(T('Converting video for this device…'));
     setSource(at);
     return true;
   }
@@ -1459,7 +1586,7 @@ const player = (() => {
     if (isCompat()) {
       const rel = t - st.offset;
       const buffered = [...Array(video.buffered.length).keys()].some(i => rel >= video.buffered.start(i) && rel <= video.buffered.end(i));
-      if (buffered) video.currentTime = rel; else { showLoading('Seeking…'); setSource(t); }
+      if (buffered) video.currentTime = rel; else { showLoading(T('Seeking…')); setSource(t); }
     } else video.currentTime = t;
     wake();
   }
@@ -1486,7 +1613,7 @@ const player = (() => {
     if (window.CineMoyAndroid) return openNative(resumeAt);
 
     $('#pTitle').textContent = meta.name;
-    $('#pSubTitle').textContent = ep ? `S${ep.season} · E${ep.episode}${ep.title ? ' · ' + ep.title : ''}` : (stream.localDownload ? 'Offline download' : String(meta.year || ''));
+    $('#pSubTitle').textContent = ep ? `S${ep.season} · E${ep.episode}${ep.title ? ' · ' + ep.title : ''}` : (stream.localDownload ? T('Offline download') : String(meta.year || ''));
     $('#pNext').hidden = !nextEpisode();
     $('#pAudio').hidden = true;
     panel.hidden = true;
@@ -1494,7 +1621,7 @@ const player = (() => {
     document.body.style.overflow = 'hidden';
     history.pushState({ player: true }, '', location.hash);
     resetLoading();
-    showLoading(stream.infoHash ? 'Connecting to peers…' : 'Loading…');
+    showLoading(stream.infoHash ? T('Connecting to peers…') : T('Loading…'));
     wake();
     $('#pPlay').focus();
     // Fire-and-forget: on some platforms this promise never settles without a user gesture.
@@ -1507,7 +1634,7 @@ const player = (() => {
 
     const session = st;
     if (serverConfig.ffmpeg) {
-      showLoading(stream.infoHash ? 'Connecting to peers & reading file info…' : 'Reading file info…');
+      showLoading(stream.infoHash ? T('Connecting to peers & reading file info…') : T('Reading file info…'));
       try {
         st.probe = await getJSON(`/api/probe?${srcQuery}`);
       } catch { /* fall back to direct play */ }
@@ -1515,7 +1642,7 @@ const player = (() => {
       if (st.probe && !st.probe.browserSafe) st.mode = 'compat';
       renderAudioButton();
     }
-    if (resumeAt) toast(`Resuming from ${fmtTime(resumeAt)}`);
+    if (resumeAt) toast(T('Resuming from {time}', { time: fmtTime(resumeAt) }));
     setSource(resumeAt || 0);
   }
 
@@ -1524,9 +1651,9 @@ const player = (() => {
       try {
         const s = await getJSON(`/api/status/${hash}`);
         if (s.state === 'idle') return;
-        const txt = `👤 ${s.peers} peers · ⬇ ${fmtSpeed(s.downloadSpeed)}`;
+        const txt = T('{peers} peers · ⬇ {speed}', { peers: s.peers, speed: fmtSpeed(s.downloadSpeed) });
         $('#pStats').textContent = txt;
-        if (!loading.hidden && $('#loadingText')) $('#loadingText').textContent = (s.state === 'ready' ? 'Buffering…' : 'Connecting to peers…') + '\n' + txt;
+        if (!loading.hidden && $('#loadingText')) $('#loadingText').textContent = (s.state === 'ready' ? T('Buffering…') : T('Connecting to peers…')) + '\n' + txt;
       } catch { /* server busy */ }
     };
     tick();
@@ -1558,7 +1685,7 @@ const player = (() => {
       st.subErrors = res.errors;
       const first = st.subs.find(s => s.lang === 'fa');
       if (settings.autoSub && first) selectSub(first.ref, true);
-      else if (!first && settings.subLangs.includes('fa')) toast('No Farsi subtitles found for this title');
+      else if (!first && settings.subLangs.includes('fa')) toast(T('No Farsi subtitles found for this title'));
     } catch (e) {
       if (st === session) { st.subs = []; st.subErrors = [e.message]; }
     }
@@ -1576,9 +1703,9 @@ const player = (() => {
       if (st !== session || st.subRef !== ref) return;
       st.cues = cues;
       const s = st.subs?.find(x => x.ref === ref);
-      if (s) toast(`${auto ? 'Subtitle: ' : ''}${s.provider} · ${s.label}`.slice(0, 120));
+      if (s) toast(`${auto ? T('Subtitle:') + ' ' : ''}${s.provider} · ${s.label}`.slice(0, 120));
     } catch (e) {
-      toast('Subtitle failed: ' + e.message);
+      toast(T('Subtitle failed: {error}', { error: e.message }));
       if (st === session) st.subRef = null;
     }
     refreshPanel();
@@ -1588,10 +1715,10 @@ const player = (() => {
     const buf = await file.arrayBuffer();
     const r = await fetch(api(`/api/parse?lang=${(settings.subLangs || 'fa').split(',')[0]}`), { method: 'POST', body: buf, headers: { 'Content-Type': 'application/octet-stream' } });
     const j = await r.json();
-    if (!r.ok) return toast(j.error || 'Could not read file');
+    if (!r.ok) return toast(j.error || T('Could not read file'));
     st.subRef = 'local';
     st.cues = j.cues;
-    toast(`Loaded ${file.name}`);
+    toast(T('Loaded {name}', { name: file.name }));
     refreshPanel();
   }
 
@@ -1634,21 +1761,21 @@ const player = (() => {
     const list = st.subs;
     const LANG = { fa: 'فارسی', en: 'English', ar: 'العربية', tr: 'Türkçe' };
     panel.innerHTML = `
-      <h3>Subtitles</h3>
-      <div class="opt-row"><span class="muted">Sync</span>
+      <h3>${T('Subtitles')}</h3>
+      <div class="opt-row"><span class="muted">${T('Sync')}</span>
         <button class="pill focusable" data-act="d-">−0.5s</button><span class="val">${st.delay > 0 ? '+' : ''}${st.delay.toFixed(1)}s</span><button class="pill focusable" data-act="d+">+0.5s</button>
-        <span class="muted" style="margin-left:.6rem">Size</span>
+        <span class="muted" style="margin-left:.6rem">${T('Size')}</span>
         <button class="pill focusable" data-act="s-">A−</button><button class="pill focusable" data-act="s+">A+</button>
       </div>
-      <button class="opt focusable ${!st.subRef ? 'active' : ''}" data-ref="">Off</button>
-      ${st.subRef === 'local' ? '<button class="opt focusable active" data-ref="local"><div class="t">Local file</div></button>' : ''}
-      ${list == null ? '<div class="empty"><div class="spinner" style="margin:auto"></div>Searching subtitles…</div>'
+      <button class="opt focusable ${!st.subRef ? 'active' : ''}" data-ref="">${T('Off')}</button>
+      ${st.subRef === 'local' ? `<button class="opt focusable active" data-ref="local"><div class="t">${T('Local file')}</div></button>` : ''}
+      ${list == null ? `<div class="empty"><div class="spinner" style="margin:auto"></div>${T('Searching subtitles…')}</div>`
         : list.length ? list.map(s => `<button class="opt focusable ${s.ref === st.subRef ? 'active' : ''}" data-ref="${s.ref}">
-            <div class="t" dir="auto">${esc(s.label)}</div><div class="p">${s.match >= MATCH ? '<b class="match">✓ Matches this video</b> · ' : ''}${esc(LANG[s.lang] || s.lang)} · ${esc(s.provider)}${s.downloads ? ' · ⬇ ' + s.downloads : ''}${s.author ? ' · ' + esc(s.author) : ''}</div></button>`).join('')
-        : '<div class="empty">No subtitles found.</div>'}
+            <div class="t" dir="auto">${esc(s.label)}</div><div class="p">${s.match >= MATCH ? `<b class="match">✓ ${T('Matches this video')}</b> · ` : ''}${esc(LANG[s.lang] || s.lang)} · ${esc(s.provider)}${s.downloads ? ' · ⬇ ' + s.downloads : ''}${s.author ? ' · ' + esc(s.author) : ''}</div></button>`).join('')
+        : `<div class="empty">${T('No subtitles found.')}</div>`}
       ${st.subErrors?.length ? `<p class="muted" style="font-size:.75rem">${st.subErrors.map(esc).join('<br>')}</p>` : ''}
-      ${!settings.subdlKey ? '<p class="muted" style="font-size:.8rem">Tip: add a free SubDL API key in Settings for many more Farsi subtitles.</p>' : ''}
-      <label class="pill focusable" style="display:inline-block;margin-top:.6rem" tabindex="0">Load from file…<input type="file" accept=".srt,.vtt,.ass,.ssa,.zip" hidden id="subFile"></label>`;
+      ${!settings.subdlKey ? `<p class="muted" style="font-size:.8rem">${T('Tip: add a free SubDL API key in Settings for many more Farsi subtitles.')}</p>` : ''}
+      <label class="pill focusable" style="display:inline-block;margin-top:.6rem" tabindex="0">${T('Load from file…')}<input type="file" accept=".srt,.vtt,.ass,.ssa,.zip" hidden id="subFile"></label>`;
     panel.hidden = false;
     panel.querySelectorAll('.opt').forEach(b => b.onclick = () => selectSub(b.dataset.ref || null));
     panel.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
@@ -1669,11 +1796,11 @@ const player = (() => {
   function openAudioPanel(keepFocus) {
     panel.dataset.kind = 'audio';
     const tracks = st.probe?.audio || [];
-    panel.innerHTML = `<h3>Audio</h3>` + tracks.map(a => `
+    panel.innerHTML = `<h3>${T('Audio')}</h3>` + tracks.map(a => `
       <button class="opt focusable ${a.index === st.audio ? 'active' : ''}" data-a="${a.index}">
-        <div class="t">${esc(a.title || a.lang || 'Track ' + (a.index + 1))}</div>
+        <div class="t">${esc(a.title || a.lang || T('Track {number}', { number: a.index + 1 }))}</div>
         <div class="p">${esc([a.lang, a.codec, a.channels && a.channels + 'ch'].filter(Boolean).join(' · '))}</div></button>`).join('') +
-      (!serverConfig.ffmpeg ? '<p class="muted">Switching audio tracks needs ffmpeg on the server.</p>' : '');
+      (!serverConfig.ffmpeg ? `<p class="muted">${T('Switching audio tracks needs ffmpeg on the server.')}</p>` : '');
     panel.hidden = false;
     panel.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       const idx = Number(b.dataset.a);
@@ -1681,7 +1808,7 @@ const player = (() => {
       const at = now();
       st.audio = idx;
       st.mode = 'compat';
-      showLoading('Switching audio…');
+      showLoading(T('Switching audio…'));
       setSource(at);
       openAudioPanel();
     });
@@ -1707,7 +1834,7 @@ const player = (() => {
   async function openNative(resumeAt) {
     const session = st;
     const abs = u => new URL(u, location.href).href;
-    toast('Opening player…');
+    toast(T('Opening player…'));
     let list = [];
     try {
       const res = await Promise.race([
@@ -1740,7 +1867,7 @@ const player = (() => {
   window.__cmNativeClosed = (posMs, durMs, ended) => {
     if (!st) return;
     saveProgress(posMs / 1000, durMs / 1000);
-    if (ended && nextEpisode()) { toast('Playing next episode…'); playNext(); }
+    if (ended && nextEpisode()) { toast(T('Playing next episode…')); playNext(); }
     else st = null;
   };
 
@@ -1754,11 +1881,11 @@ const player = (() => {
     const next = nextEpisode();
     if (!next) return;
     const { meta, stream } = st;
-    showLoading(`Finding S${next.season}E${next.episode}…`);
+    showLoading(T('Finding S{season}E{episode}…', { season: next.season, episode: next.episode }));
     try {
       const list = await cachedJSON(streamsPath('series', next.id), 5 * 60 * 1000);
       const pick = pickBest(list, { bingeGroup: stream.bingeGroup });
-      if (!pick) throw new Error('No sources for next episode');
+      if (!pick) throw new Error(T('No sources for next episode'));
       open({ meta, video: next, stream: pick, resumeAt: 0 });
     } catch (e) {
       close();
@@ -1805,7 +1932,7 @@ const player = (() => {
     if (holdTimer || bufferedAhead() >= Math.min(REBUFFER_S, left - 1)) return false;
     const since = Date.now();
     video.pause();
-    showLoading('Buffering…');
+    showLoading(T('Buffering…'));
     holdTimer = setInterval(() => {
       if (!st || video.ended) return releaseHold(false);
       if (bufferedAhead() >= Math.min(REBUFFER_S, left - 1) || Date.now() - since > REBUFFER_MAX_MS) releaseHold(true);
@@ -1819,7 +1946,7 @@ const player = (() => {
   }
 
   // -------- video events
-  video.addEventListener('waiting', () => { stalled = true; showLoading('Buffering…'); });
+  video.addEventListener('waiting', () => { stalled = true; showLoading(T('Buffering…')); });
   video.addEventListener('emptied', () => { stalled = true; releaseHold(false); });
   video.addEventListener('playing', () => {
     if (holdTimer) releaseHold(false); // the viewer pressed play during the hold
@@ -1831,18 +1958,18 @@ const player = (() => {
   video.addEventListener('pause', () => { $('#pPlay').innerHTML = ICON.play; wake(); });
   video.addEventListener('loadedmetadata', () => {
     // Audio plays but the video track can't be decoded (typically HEVC) → convert.
-    if (st && !isCompat() && video.videoWidth === 0 && !switchToCompat('Video codec not supported here, converting with ffmpeg…') && !serverConfig.ffmpeg) {
-      toast('This video codec is not supported by this device. Try an x264 source or install ffmpeg on the server.', 7000);
+    if (st && !isCompat() && video.videoWidth === 0 && !switchToCompat(T('Video codec not supported here, converting with ffmpeg…')) && !serverConfig.ffmpeg) {
+      toast(T('This video codec is not supported by this device. Try an x264 source or install ffmpeg on the server.'), 7000);
     }
   });
   video.addEventListener('error', () => {
     if (!st || !video.getAttribute('src')) return;
-    if (switchToCompat('Format not supported directly, converting with ffmpeg…')) return;
+    if (switchToCompat(T('Format not supported directly, converting with ffmpeg…'))) return;
     showError(isCompat()
-      ? 'Playback failed. The torrent may have too few peers. Try another source.'
-      : 'This device cannot play this file format. Pick an MP4/x264 source, or install ffmpeg on the server to enable compatibility mode.');
+      ? T('Playback failed. The torrent may have too few peers. Try another source.')
+      : T('This device cannot play this file format. Pick an MP4/x264 source, or install ffmpeg on the server to enable compatibility mode.'));
   });
-  video.addEventListener('ended', () => { if (nextEpisode()) { toast('Playing next episode…'); playNext(); } else close(); });
+  video.addEventListener('ended', () => { if (nextEpisode()) { toast(T('Playing next episode…')); playNext(); } else close(); });
 
   // -------- controls
   const togglePlay = () => (video.paused ? video.play() : video.pause());
@@ -1912,7 +2039,7 @@ const TV_KB_LAYOUTS = {
   ],
 };
 
-function openTvKeyboard(input, { label = 'Type text', onDone } = {}) {
+function openTvKeyboard(input, { label = T('Type text'), onDone } = {}) {
   const d = $('#tvkb');
   if (!input) return;
   let val = input.value || '';
@@ -1936,14 +2063,14 @@ function openTvKeyboard(input, { label = 'Type text', onDone } = {}) {
           <button type="button" class="sort-chip focusable ${mode === 'fa' ? 'active' : ''}" data-mode="fa">فارسی</button>
         </div>
       </div>
-      <div class="tvkb-preview" dir="auto">${val ? `${esc(val)}<span class="cursor"></span>` : `<span class="placeholder">${esc(input.placeholder || 'Empty')}</span><span class="cursor"></span>`}</div>
+      <div class="tvkb-preview" dir="auto">${val ? `${esc(val)}<span class="cursor"></span>` : `<span class="placeholder">${esc(input.placeholder || T('Empty'))}</span><span class="cursor"></span>`}</div>
       <div class="tvkb-rows">
         ${rows.map(r => `<div class="tvkb-row">${r.map(k => `<button type="button" class="tvkb-key focusable ${k === '⇧' && mode === 'upper' ? 'active' : ''}" data-k="${esc(k)}">${esc(k)}</button>`).join('')}</div>`).join('')}
         <div class="tvkb-row">
-          <button type="button" class="tvkb-key wide focusable" data-act="clear">Clear</button>
-          <button type="button" class="tvkb-key space focusable" data-act="space">Space</button>
-          <button type="button" class="tvkb-key wide focusable" data-act="cancel">Cancel</button>
-          <button type="button" class="tvkb-key wide active focusable" data-act="done">Done</button>
+          <button type="button" class="tvkb-key wide focusable" data-act="clear">${T('Clear')}</button>
+          <button type="button" class="tvkb-key space focusable" data-act="space">${T('Space')}</button>
+          <button type="button" class="tvkb-key wide focusable" data-act="cancel">${T('Cancel')}</button>
+          <button type="button" class="tvkb-key wide active focusable" data-act="done">${T('Done')}</button>
         </div>
       </div>`;
 
@@ -1980,7 +2107,7 @@ function bindKbTriggers(scope) {
   scope.querySelectorAll('[data-kb]').forEach(btn => {
     btn.onclick = () => {
       const target = scope.querySelector('#' + CSS.escape(btn.dataset.kb)) || document.getElementById(btn.dataset.kb);
-      if (target) openTvKeyboard(target, { label: btn.dataset.kbLabel || 'Type text' });
+      if (target) openTvKeyboard(target, { label: btn.dataset.kbLabel || T('Type text') });
     };
   });
 }
@@ -1992,63 +2119,69 @@ async function openSettings(opts = {}) {
   const qualityOpts = [['1080p', '1080p (recommended)'], ['4K', '4K when available'], ['720p', '720p (slow connections)']];
   const curSize = Number(settings.subSize) || 34;
   const sizePresets = [[24, 'Small (24px)'], [30, 'Compact (30px)'], [34, 'Medium (34px · default)'], [42, 'Large (42px)'], [52, 'Extra large (52px)']];
-  const sizeOpts = sizePresets.some(([v]) => v === curSize) ? sizePresets : [...sizePresets, [curSize, `Custom (${curSize}px)`]].sort((a, b) => a[0] - b[0]);
+  const sizeOpts = sizePresets.some(([v]) => v === curSize) ? sizePresets : [...sizePresets, [curSize, 'Custom ({size}px)']].sort((a, b) => a[0] - b[0]);
   const colorOpts = [['#ffffff', 'White'], ['#fde047', 'Yellow'], ['#f4b85a', 'Amber'], ['#67e8f9', 'Cyan'], ['#6ee7b7', 'Mint']];
   let chosenColor = colorOpts.some(([v]) => v === settings.subColor) ? settings.subColor : '#ffffff';
   const bgOpts = [['rgba(0,0,0,0.52)', 'Translucent dark box'], ['rgba(0,0,0,0.88)', 'Solid dark box'], ['transparent', 'Transparent (outline only)']];
   const curBg = bgOpts.some(([v]) => v === settings.subBg) ? settings.subBg : 'rgba(0,0,0,0.52)';
   const desktop = window.CineMoyDesktop ? await window.CineMoyDesktop.info().catch(() => null) : null;
   d.innerHTML = `
-    <h1 id="settingsTitle" style="margin-top:0;font-size:1.35rem">Settings</h1>
-    <label for="sQuality">Quality for the Play button</label>
-    <select id="sQuality" class="focusable">${qualityOpts.map(([v, l]) => `<option value="${v}" ${v === settings.quality ? 'selected' : ''}>${l}</option>`).join('')}</select>
-    <div class="hint">Play picks a well-seeded source in this quality that plays on this device. You can still choose any source from the list.</div>
+    <h1 id="settingsTitle" style="margin-top:0;font-size:1.35rem">${T('Settings')}</h1>
 
-    <label for="sTorrentio">Torrentio addon URL</label>
-    ${kbRowHtml(`<input id="sTorrentio" class="focusable" placeholder="${esc(serverConfig.defaults.torrentio || 'https://torrentio.strem.fun')}" value="${esc(settings.torrentio)}">`, 'sTorrentio', 'Torrentio addon URL')}
-    <div class="hint">Leave empty for the default. To filter qualities or use Real-Debrid / AllDebrid / Premiumize, open
-      <a href="https://torrentio.strem.fun/configure" target="_blank" rel="noopener">torrentio.strem.fun/configure</a>, then copy the install link (stremio://… or https://…/manifest.json) here.</div>
+    <label for="sLang">${T('Interface language')}</label>
+    <select id="sLang" class="focusable">
+      <option value="en" ${lang === 'en' ? 'selected' : ''}>English</option>
+      <option value="fa" ${lang === 'fa' ? 'selected' : ''}>فارسی</option>
+    </select>
 
-    <label for="sSubdl">SubDL API key</label>
-    ${kbRowHtml(`<input id="sSubdl" class="focusable" value="${esc(settings.subdlKey)}" placeholder="Optional, but strongly recommended for Farsi">`, 'sSubdl', 'SubDL API key')}
-    <div class="hint">Free at <a href="https://subdl.com/panel/api" target="_blank" rel="noopener">subdl.com/panel/api</a>. SubDL has the largest collection of Farsi subtitles (it hosts the old Subscene archive). OpenSubtitles is always searched without a key.</div>
+    <label for="sQuality">${T('Quality for the Play button')}</label>
+    <select id="sQuality" class="focusable">${qualityOpts.map(([v, l]) => `<option value="${v}" ${v === settings.quality ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select>
+    <div class="hint">${T('Play picks a well-seeded source in this quality that plays on this device. You can still choose any source from the list.')}</div>
 
-    <label for="sLangs">Subtitle languages</label>
-    <select id="sLangs" class="focusable">${langOpts.map(([v, l]) => `<option value="${v}" ${v === settings.subLangs ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label for="sTorrentio">${T('Torrentio addon URL')}</label>
+    ${kbRowHtml(`<input id="sTorrentio" class="focusable" placeholder="${esc(serverConfig.defaults.torrentio || 'https://torrentio.strem.fun')}" value="${esc(settings.torrentio)}">`, 'sTorrentio', T('Torrentio addon URL'))}
+    <div class="hint">${T('Leave empty for the default. To filter qualities or use Real-Debrid / AllDebrid / Premiumize, open {link}, then copy the install link (stremio://… or https://…/manifest.json) here.', { link: '<a href="https://torrentio.strem.fun/configure" target="_blank" rel="noopener">torrentio.strem.fun/configure</a>' })}</div>
 
-    <label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" id="sAuto" class="focusable" style="width:auto" ${settings.autoSub ? 'checked' : ''}> Automatically turn on the best Farsi subtitle</label>
+    <label for="sSubdl">${T('SubDL API key')}</label>
+    ${kbRowHtml(`<input id="sSubdl" class="focusable" value="${esc(settings.subdlKey)}" placeholder="${esc(T('Optional, but strongly recommended for Farsi'))}">`, 'sSubdl', T('SubDL API key'))}
+    <div class="hint">${T('Free at {link}. SubDL has the largest collection of Farsi subtitles (it hosts the old Subscene archive). OpenSubtitles is always searched without a key.', { link: '<a href="https://subdl.com/panel/api" target="_blank" rel="noopener">subdl.com/panel/api</a>' })}</div>
 
-    <label for="sSubSize">Subtitle size</label>
-    <select id="sSubSize" class="focusable">${sizeOpts.map(([v, l]) => `<option value="${v}" ${v === curSize ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label for="sLangs">${T('Subtitle languages')}</label>
+    <select id="sLangs" class="focusable">${langOpts.map(([v, l]) => `<option value="${v}" ${v === settings.subLangs ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select>
 
-    <label>Subtitle color</label>
+    <label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" id="sAuto" class="focusable" style="width:auto" ${settings.autoSub ? 'checked' : ''}> ${T('Automatically turn on the best Farsi subtitle')}</label>
+
+    <label for="sSubSize">${T('Subtitle size')}</label>
+    <select id="sSubSize" class="focusable">${sizeOpts.map(([v, l]) => `<option value="${v}" ${v === curSize ? 'selected' : ''}>${esc(T(l, { size: v }))}</option>`).join('')}</select>
+
+    <label>${T('Subtitle color')}</label>
     <div class="swatch-row" id="sSubColors">
-      ${colorOpts.map(([v, l]) => `<button type="button" class="swatch focusable ${v === chosenColor ? 'active' : ''}" data-sub-color="${v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}
+      ${colorOpts.map(([v, l]) => `<button type="button" class="swatch focusable ${v === chosenColor ? 'active' : ''}" data-sub-color="${v}"><i style="background:${v}"></i><span>${T(l)}</span></button>`).join('')}
     </div>
 
-    <label for="sSubBg">Subtitle background</label>
-    <select id="sSubBg" class="focusable">${bgOpts.map(([v, l]) => `<option value="${v}" ${v === curBg ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label for="sSubBg">${T('Subtitle background')}</label>
+    <select id="sSubBg" class="focusable">${bgOpts.map(([v, l]) => `<option value="${v}" ${v === curBg ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select>
 
     <div class="sub-preview"><span class="line" id="sSubSample" dir="auto">Sample subtitle · نمونه زیرنویس فارسی</span></div>
 
-    <label for="sAddons">Extra Stremio subtitle addons</label>
-    ${kbRowHtml(`<input id="sAddons" class="focusable" value="${esc(settings.subAddons)}" placeholder="https://example-addon/manifest.json, …">`, 'sAddons', 'Extra subtitle addons')}
-    <div class="hint">Comma-separated. Any Stremio subtitles addon works here.</div>
+    <label for="sAddons">${T('Extra Stremio subtitle addons')}</label>
+    ${kbRowHtml(`<input id="sAddons" class="focusable" value="${esc(settings.subAddons)}" placeholder="https://example-addon/manifest.json, …">`, 'sAddons', T('Extra subtitle addons'))}
+    <div class="hint">${T('Comma-separated. Any Stremio subtitles addon works here.')}</div>
 
     ${desktop ? `
-    <label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" id="sLan" class="focusable" style="width:auto" ${desktop.lanSharing ? 'checked' : ''}> Share with TVs and phones on my network</label>
-    <div class="hint">Lets devices on your Wi-Fi use this PC to stream. Off by default, so nobody else on your network can use it. Changing this restarts CineMoy.
-      ${desktop.lanSharing && desktop.addresses.length ? `<br>Open on your TV: <b>${desktop.addresses.map(esc).join('</b> or <b>')}</b>` : ''}</div>` : ''}
+    <label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" id="sLan" class="focusable" style="width:auto" ${desktop.lanSharing ? 'checked' : ''}> ${T('Share with TVs and phones on my network')}</label>
+    <div class="hint">${T('Lets devices on your Wi-Fi use this PC to stream. Off by default, so nobody else on your network can use it. Changing this restarts CineMoy.')}
+      ${desktop.lanSharing && desktop.addresses.length ? `<br>${T('Open on your TV:')} <b>${desktop.addresses.map(esc).join('</b> or <b>')}</b>` : ''}</div>` : ''}
 
-    <label for="sApi">Server address (advanced)</label>
-    ${kbRowHtml(`<input id="sApi" class="focusable" value="${esc(settings.apiBase)}" placeholder="Same as this page">`, 'sApi', 'Server address')}
-    <div class="hint">Only needed when this UI is installed as a separate TV app. Example: http://192.168.1.20:7070.
-      Server ffmpeg: <b>${serverConfig.ffmpeg ? 'found ✓' : 'not installed'}</b>.</div>
+    <label for="sApi">${T('Server address (advanced)')}</label>
+    ${kbRowHtml(`<input id="sApi" class="focusable" value="${esc(settings.apiBase)}" placeholder="${esc(T('Same as this page'))}">`, 'sApi', T('Server address'))}
+    <div class="hint">${T('Only needed when this UI is installed as a separate TV app. Example: http://192.168.1.20:7070.')}
+      ${T('Server ffmpeg: {state}', { state: `<b>${serverConfig.ffmpeg ? T('found ✓') : T('not installed')}</b>` })}.</div>
 
     <div class="about">CineMoy ${esc(serverConfig.version || '')}
-      ${updatePlatform() ? '<button class="pill focusable" id="sUpdate">Check for updates</button>' : ''}</div>
+      ${updatePlatform() ? `<button class="pill focusable" id="sUpdate">${T('Check for updates')}</button>` : ''}</div>
 
-    <div class="actions"><button class="pill focusable" id="sCancel">Cancel</button><button class="pill primary focusable" id="sSave">Save</button></div>`;
+    <div class="actions"><button class="pill focusable" id="sCancel">${T('Cancel')}</button><button class="pill primary focusable" id="sSave">${T('Save')}</button></div>`;
   bindKbTriggers(d);
   const updatePreview = () => {
     const sample = $('#sSubSample');
@@ -2071,6 +2204,7 @@ async function openSettings(opts = {}) {
   $('#sCancel').onclick = () => d.close();
   if ($('#sUpdate')) $('#sUpdate').onclick = () => { d.close(); checkForUpdate(true); };
   $('#sSave').onclick = async () => {
+    const nextLang = $('#sLang').value === 'fa' ? 'fa' : 'en';
     settings = {
       ...settings,
       quality: $('#sQuality').value,
@@ -2085,15 +2219,21 @@ async function openSettings(opts = {}) {
       apiBase: $('#sApi').value.trim(),
     };
     store.set('settings', settings);
+    if (nextLang !== lang) {
+      lang = nextLang;
+      setLang(lang);
+      store.set('lang', lang);
+      applyShell();
+    }
     applySubStyle();
     jsonCache.clear(); // the server or Torrentio address may have changed
     d.close();
     if (desktop && $('#sLan').checked !== desktop.lanSharing) {
-      toast('Restarting CineMoy…');
+      toast(T('Restarting CineMoy…'));
       return window.CineMoyDesktop.setLanSharing($('#sLan').checked);
     }
     await loadServerConfig();
-    toast('Settings saved');
+    toast(T('Settings saved'));
     router();
   };
 }
@@ -2115,15 +2255,15 @@ async function checkForUpdate(manual = false) {
   store.set('updateChecked', Date.now());
   try {
     const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!r.ok) throw new Error(r.status === 404 ? 'no release published yet' : `HTTP ${r.status}`);
+    if (!r.ok) throw new Error(r.status === 404 ? T('no release published yet') : `HTTP ${r.status}`);
     const rel = await r.json();
     const latest = String(rel.tag_name || '').replace(/^v/i, '');
-    if (!isNewer(latest, serverConfig.version)) { if (manual) toast(`You have the latest version (${serverConfig.version}).`); return; }
+    if (!isNewer(latest, serverConfig.version)) { if (manual) toast(T('You have the latest version ({version}).', { version: serverConfig.version })); return; }
     if (!manual && store.get('updateSkipped') === latest) return;
     const asset = await pickAsset(platform, rel.assets || []);
     showUpdate(rel, latest, asset);
   } catch (e) {
-    if (manual) toast('Could not check for updates: ' + e.message);
+    if (manual) toast(T('Could not check for updates: {error}', { error: e.message }));
   }
 }
 
@@ -2146,13 +2286,13 @@ function showUpdate(rel, latest, asset) {
   const d = $('#update');
   const android = updatePlatform() === 'android';
   d.innerHTML = `
-    <h2 style="margin-top:0">CineMoy ${esc(latest)} is available</h2>
-    <p class="muted">You have version ${esc(serverConfig.version)}.</p>
+    <h2 style="margin-top:0">${esc(T('CineMoy {version} is available', { version: latest }))}</h2>
+    <p class="muted">${esc(T('You have version {version}.', { version: serverConfig.version }))}</p>
     ${rel.body ? `<div class="notes">${esc(rel.body.slice(0, 4000))}</div>` : ''}
     <div class="actions">
-      <button class="pill focusable" id="uSkip">Skip this version</button>
-      <button class="pill focusable" id="uLater">Later</button>
-      <button class="pill primary focusable" id="uGo">${asset ? (android ? 'Download & install' : 'Download') : 'Open release page'}</button>
+      <button class="pill focusable" id="uSkip">${T('Skip this version')}</button>
+      <button class="pill focusable" id="uLater">${T('Later')}</button>
+      <button class="pill primary focusable" id="uGo">${asset ? (android ? T('Download & install') : T('Download')) : T('Open release page')}</button>
     </div>`;
   d.showModal();
   $('#uGo').focus();
@@ -2162,20 +2302,22 @@ function showUpdate(rel, latest, asset) {
     if (!asset) { window.open(rel.html_url, '_blank'); return d.close(); }
     if (!android) {
       window.open(asset.browser_download_url, '_blank'); // opens in the default browser
-      toast('Downloading in your browser. Run the file to update CineMoy.', 8000);
+      toast(T('Downloading in your browser. Run the file to update CineMoy.'), 8000);
       return d.close();
     }
     const btn = $('#uGo');
     btn.disabled = true;
-    btn.textContent = 'Downloading…';
-    window.__cmUpdateProgress = pct => { btn.textContent = `Downloading… ${pct}%`; };
+    btn.textContent = T('Downloading…');
+    window.__cmUpdateProgress = pct => { btn.textContent = T('Downloading… {pct}%', { pct }); };
     window.__cmUpdateDone = () => d.close(); // Android's installer takes over
-    window.__cmUpdateError = msg => { btn.disabled = false; btn.textContent = 'Try again'; toast('Update failed: ' + msg, 6000); };
+    window.__cmUpdateError = msg => { btn.disabled = false; btn.textContent = T('Try again'); toast(T('Update failed: {error}', { error: msg }), 6000); };
     window.CineMoyAndroid.installUpdate(asset.browser_download_url);
   };
 }
 $('#settingsBtn').onclick = () => openSettings();
 if ($('#sideSettingsBtn')) $('#sideSettingsBtn').onclick = () => openSettings();
+$('#langBtn').onclick = () => switchLang(lang === 'fa' ? 'en' : 'fa');
+if ($('#sideLangBtn')) $('#sideLangBtn').onclick = () => switchLang(lang === 'fa' ? 'en' : 'fa');
 
 // ---------------------------------------------------------------- spatial navigation (TV remotes)
 const openDialog = () => document.activeElement?.closest?.('dialog[open]') || [...document.querySelectorAll('dialog[open]')].pop() || null;
@@ -2367,7 +2509,7 @@ $('#searchClear').onclick = () => {
 };
 $('#searchKbBtn').onclick = () => {
   openTvKeyboard(searchInputEl, {
-    label: 'Search movies & series',
+    label: T('Search movies & series'),
     onDone: val => {
       const q = val.trim();
       if (!q) { searchInputEl.focus(); return; }
@@ -2401,6 +2543,7 @@ function router() {
   if ((m = h.match(/^#\/search\/(.+)$/))) return search(decodeURIComponent(m[1]));
   if (document.activeElement !== $('#searchInput')) { $('#searchInput').value = ''; updateSearchClear(); }
   if (h === '#/downloads') return downloadsPage();
+  if (h === '#/donate') return donatePage();
   if (h === '#/discover') return discoverPage();
   if ((m = h.match(/^#\/browse\/(movie|series)\/(top|year|imdbRating)\/([^/]*)$/))) return browse(m[1], m[2], decodeURIComponent(m[3]));
   if ((m = h.match(/^#\/library(?:\/([^/]+))?$/))) return libraryPage(m[1] && decodeURIComponent(m[1]));
@@ -2422,12 +2565,13 @@ async function loadServerConfig() {
   } catch {
     const packagedTv = location.protocol === 'file:' || (!!(window.tizen || window.webOSSystem || window.PalmSystem) && !settings.apiBase);
     if (packagedTv && !settings.apiBase) openSettings({ focusApi: true });
-    toast('Cannot reach the CineMoy server. Check "Server address" in Settings.', 8000);
+    toast(T('Cannot reach the CineMoy server. Check "Server address" in Settings.'), 8000);
     return false;
   }
 }
 
 async function boot() {
+  applyShell();
   updateSearchClear();
   await loadServerConfig();
   router();

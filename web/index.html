@@ -4,64 +4,75 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0a09">
+  <meta name="description" content="CineMoy — a compact movie & series streaming app with Farsi subtitles.">
   <title>CineMoy</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <div id="ambientBg" aria-hidden="true"><img alt=""><img alt=""></div>
-  <aside id="sidebar" aria-label="Quick navigation">
-    <a class="side-logo" href="#/" tabindex="-1" aria-label="CineMoy home"><img src="logo.svg" alt=""></a>
+  <aside id="sidebar" aria-label="Quick navigation" data-i18n-aria="Quick navigation">
+    <a class="side-logo" href="#/" tabindex="-1" aria-label="CineMoy home" data-i18n-aria="CineMoy home"><img src="logo.svg" alt=""></a>
     <div class="side-nav">
-      <a class="side-btn focusable" href="#/" data-tab="home" tabindex="0" title="Home" aria-label="Home">
+      <a class="side-btn focusable" href="#/" data-tab="home" tabindex="0" title="Home" aria-label="Home" data-i18n-title="Home" data-i18n-aria="Home">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg>
       </a>
-      <a class="side-btn focusable" href="#/movies" data-tab="movie" tabindex="0" title="Movies" aria-label="Movies">
+      <a class="side-btn focusable" href="#/movies" data-tab="movie" tabindex="0" title="Movies" aria-label="Movies" data-i18n-title="Movies" data-i18n-aria="Movies">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg>
       </a>
-      <a class="side-btn focusable" href="#/series" data-tab="series" tabindex="0" title="Series" aria-label="Series">
+      <a class="side-btn focusable" href="#/series" data-tab="series" tabindex="0" title="Series" aria-label="Series" data-i18n-title="Series" data-i18n-aria="Series">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
       </a>
-      <a class="side-btn focusable" href="#/discover" data-tab="discover" tabindex="0" title="Discover" aria-label="Discover">
+      <a class="side-btn focusable" href="#/discover" data-tab="discover" tabindex="0" title="Discover" aria-label="Discover" data-i18n-title="Discover" data-i18n-aria="Discover">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 5.2-5.2 2.2 2.2-5.2z"/></svg>
       </a>
-      <a class="side-btn focusable" href="#/library" data-tab="library" tabindex="0" title="My List" aria-label="My List">
+      <a class="side-btn focusable" href="#/library" data-tab="library" tabindex="0" title="My List" aria-label="My List" data-i18n-title="My List" data-i18n-aria="My List">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8z"/></svg>
       </a>
-      <a class="side-btn focusable" href="#/downloads" data-tab="downloads" tabindex="0" title="Downloads" aria-label="Downloads">
+      <a class="side-btn focusable" href="#/downloads" data-tab="downloads" tabindex="0" title="Downloads" aria-label="Downloads" data-i18n-title="Downloads" data-i18n-aria="Downloads">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M4 18.5h16"/></svg>
         <span class="side-dot" id="dlDot" hidden></span>
       </a>
+      <a class="side-btn side-donate focusable" href="#/donate" data-tab="donate" tabindex="0" title="Donate" aria-label="Donate" data-i18n-title="Donate" data-i18n-aria="Donate">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.3-4.5-9.4-8.9C1.1 8.2 3.1 4.6 6.7 4.6c2.2 0 3.9 1.2 5.3 3.1 1.4-1.9 3.1-3.1 5.3-3.1 3.6 0 5.6 3.6 4.1 6.8-2.1 4.4-9.4 8.9-9.4 8.9z"/></svg>
+      </a>
     </div>
-    <button id="sideSettingsBtn" class="side-btn side-bottom focusable" title="Settings" aria-label="Settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-    </button>
+    <div class="side-bottom-group">
+      <button id="sideLangBtn" class="side-btn lang-btn focusable" title="Switch to Farsi" aria-label="Switch to Farsi">فا</button>
+      <button id="sideSettingsBtn" class="side-btn focusable" title="Settings" aria-label="Settings" data-i18n-title="Settings" data-i18n-aria="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
   </aside>
 
   <header id="topbar">
-    <a class="brand" href="#/" tabindex="-1" aria-label="CineMoy home"><span>Cine<b>Moy</b></span></a>
+    <a class="brand" href="#/" tabindex="-1" aria-label="CineMoy home" data-i18n-aria="CineMoy home"><span>Cine<b>Moy</b></span></a>
     <nav>
-      <a class="tab focusable" href="#/" data-tab="home" tabindex="0">Home</a>
-      <a class="tab focusable" href="#/movies" data-tab="movie" tabindex="0">Movies</a>
-      <a class="tab focusable" href="#/series" data-tab="series" tabindex="0">Series</a>
-      <a class="tab focusable" href="#/discover" data-tab="discover" tabindex="0">Discover</a>
-      <a class="tab focusable" href="#/library" data-tab="library" tabindex="0">My List</a>
-      <a class="tab focusable" href="#/downloads" data-tab="downloads" tabindex="0">Downloads</a>
+      <a class="tab focusable" href="#/" data-tab="home" tabindex="0" data-i18n="Home">Home</a>
+      <a class="tab focusable" href="#/movies" data-tab="movie" tabindex="0" data-i18n="Movies">Movies</a>
+      <a class="tab focusable" href="#/series" data-tab="series" tabindex="0" data-i18n="Series">Series</a>
+      <a class="tab focusable" href="#/discover" data-tab="discover" tabindex="0" data-i18n="Discover">Discover</a>
+      <a class="tab focusable" href="#/library" data-tab="library" tabindex="0" data-i18n="My List">My List</a>
+      <a class="tab focusable" href="#/downloads" data-tab="downloads" tabindex="0" data-i18n="Downloads">Downloads</a>
     </nav>
     <form id="searchForm" role="search">
       <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="searchInput" type="search" placeholder="Search" autocomplete="off" class="focusable" aria-label="Search movies and series">
-      <button type="button" id="searchClear" class="search-action focusable" aria-label="Clear search" title="Clear" hidden>
+      <input id="searchInput" type="search" placeholder="Search" autocomplete="off" class="focusable" aria-label="Search movies and series" data-i18n-placeholder="Search" data-i18n-aria="Search movies and series">
+      <button type="button" id="searchClear" class="search-action focusable" aria-label="Clear search" title="Clear" data-i18n-aria="Clear search" data-i18n-title="Clear" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
-      <button type="button" id="searchKbBtn" class="search-action focusable" aria-label="TV Keyboard" title="TV Keyboard">
+      <button type="button" id="searchKbBtn" class="search-action focusable" aria-label="TV Keyboard" title="TV Keyboard" data-i18n-aria="TV Keyboard" data-i18n-title="TV Keyboard">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8"/></svg>
       </button>
     </form>
-    <button id="settingsBtn" class="icon-btn focusable" title="Settings" aria-label="Settings">
+    <a id="donateBtn" class="icon-btn topbar-donate focusable" href="#/donate" data-tab="donate" title="Donate" aria-label="Donate" data-i18n-title="Donate" data-i18n-aria="Donate">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.3-4.5-9.4-8.9C1.1 8.2 3.1 4.6 6.7 4.6c2.2 0 3.9 1.2 5.3 3.1 1.4-1.9 3.1-3.1 5.3-3.1 3.6 0 5.6 3.6 4.1 6.8-2.1 4.4-9.4 8.9-9.4 8.9z"/></svg>
+    </a>
+    <button id="langBtn" class="icon-btn lang-btn focusable" title="Switch to Farsi" aria-label="Switch to Farsi">فا</button>
+    <button id="settingsBtn" class="icon-btn focusable" title="Settings" aria-label="Settings" data-i18n-title="Settings" data-i18n-aria="Settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
   </header>
@@ -74,11 +85,11 @@
     <div id="subOverlay" aria-live="off"></div>
     <div id="loading" hidden>
       <div class="spinner"></div>
-      <div id="loadingText">Connecting to peers…</div>
+      <div id="loadingText" data-i18n="Connecting to peers…">Connecting to peers…</div>
     </div>
     <div id="controls">
       <div class="ctl-top">
-        <button class="ctl-pill focusable" id="pBack" aria-label="Back">
+        <button class="ctl-pill focusable" id="pBack" aria-label="Back" data-i18n-aria="Back">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
         </button>
         <div class="ctl-title-wrap">
@@ -89,21 +100,21 @@
       </div>
       <div class="ctl-bottom">
         <div class="ctl-dock">
-          <div id="seek" class="focusable" tabindex="0" role="slider" aria-label="Seek">
+          <div id="seek" class="focusable" tabindex="0" role="slider" aria-label="Seek" data-i18n-aria="Seek">
             <div id="seekBuf"></div><div id="seekFill"></div><div id="seekThumb"></div>
           </div>
           <div class="ctl-row">
-            <button class="ctl-play focusable" id="pPlay" aria-label="Play/Pause">
+            <button class="ctl-play focusable" id="pPlay" aria-label="Play/Pause" data-i18n-aria="Play/Pause">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
             </button>
-            <button class="ctl-pill focusable" id="pRew" aria-label="Back 10 seconds">−10s</button>
-            <button class="ctl-pill focusable" id="pFwd" aria-label="Forward 10 seconds">+10s</button>
+            <button class="ctl-pill focusable" id="pRew" aria-label="Back 10 seconds" data-i18n-aria="Back 10 seconds">−10s</button>
+            <button class="ctl-pill focusable" id="pFwd" aria-label="Forward 10 seconds" data-i18n-aria="Forward 10 seconds">+10s</button>
             <span id="pTime">0:00 / 0:00</span>
             <span class="spacer"></span>
-            <button class="ctl-pill primary focusable" id="pNext" hidden>Next ⏭</button>
-            <button class="ctl-pill focusable" id="pAudio" hidden>Audio</button>
-            <button class="ctl-pill focusable" id="pSubs">Subtitles</button>
-            <button class="ctl-pill focusable" id="pFull" aria-label="Fullscreen">
+            <button class="ctl-pill primary focusable" id="pNext" hidden><span data-i18n="Next">Next</span> ⏭</button>
+            <button class="ctl-pill focusable" id="pAudio" hidden data-i18n="Audio">Audio</button>
+            <button class="ctl-pill focusable" id="pSubs" data-i18n="Subtitles">Subtitles</button>
+            <button class="ctl-pill focusable" id="pFull" aria-label="Fullscreen" data-i18n-aria="Fullscreen">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
             </button>
           </div>
@@ -119,6 +130,6 @@
   <dialog id="tvkb" aria-labelledby="tvkbTitle"></dialog>
   <div id="toast" hidden role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=11" type="module"></script>
+  <script src="app.js?v=12" type="module"></script>
 </body>
 </html>

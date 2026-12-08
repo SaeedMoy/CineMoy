@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="CineMoy — movies and series with Farsi subtitles">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0a09"/>
+      <stop offset="0.55" stop-color="#15110d"/>
+      <stop offset="1" stop-color="#0b0a09"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.2" cy="0.45" r="0.65">
+      <stop offset="0" stop-color="#e59a32" stop-opacity="0.34"/>
+      <stop offset="0.55" stop-color="#d97724" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#0b0a09" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.9" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#ff6f61" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#0b0a09" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f4b85a"/>
+      <stop offset="0.55" stop-color="#e59a32"/>
+      <stop offset="1" stop-color="#d97724"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e59a32" stop-opacity="0"/>
+      <stop offset="0.4" stop-color="#e59a32" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#e59a32" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <rect width="1200" height="300" fill="url(#glow)"/>
+  <rect width="1200" height="300" fill="url(#glow2)"/>
+
+  <g opacity="0.2" fill="none" stroke="#e59a32" stroke-width="1">
+    <path d="M0 42h1200M0 258h1200"/>
+    <path d="M0 58h1200M0 242h1200" stroke-dasharray="3 11"/>
+  </g>
+
+  <g opacity="0.16" fill="#f6f4f0">
+    <rect x="0" y="0" width="16" height="300"/>
+    <rect x="1184" y="0" width="16" height="300"/>
+  </g>
+  <g opacity="0.45" fill="#0b0a09">
+    <rect x="3" y="14" width="10" height="18" rx="2"/><rect x="3" y="52" width="10" height="18" rx="2"/>
+    <rect x="3" y="90" width="10" height="18" rx="2"/><rect x="3" y="128" width="10" height="18" rx="2"/>
+    <rect x="3" y="166" width="10" height="18" rx="2"/><rect x="3" y="204" width="10" height="18" rx="2"/>
+    <rect x="3" y="242" width="10" height="18" rx="2"/><rect x="3" y="280" width="10" height="18" rx="2"/>
+    <rect x="1187" y="14" width="10" height="18" rx="2"/><rect x="1187" y="52" width="10" height="18" rx="2"/>
+    <rect x="1187" y="90" width="10" height="18" rx="2"/><rect x="1187" y="128" width="10" height="18" rx="2"/>
+    <rect x="1187" y="166" width="10" height="18" rx="2"/><rect x="1187" y="204" width="10" height="18" rx="2"/>
+    <rect x="1187" y="242" width="10" height="18" rx="2"/><rect x="1187" y="280" width="10" height="18" rx="2"/>
+  </g>
+
+  <g transform="translate(90 70)">
+    <rect width="160" height="160" rx="36" fill="url(#gold)"/>
+    <rect x="1" y="1" width="158" height="158" rx="35" fill="none" stroke="#f4b85a" stroke-opacity="0.55"/>
+    <path d="M63 47l52 33-52 33z" fill="#1a1205"/>
+    <g fill="#1a1205" opacity="0.8">
+      <rect x="18" y="18" width="12" height="12" rx="2"/>
+      <rect x="130" y="18" width="12" height="12" rx="2"/>
+      <rect x="18" y="130" width="12" height="12" rx="2"/>
+      <rect x="130" y="130" width="12" height="12" rx="2"/>
+    </g>
+  </g>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="288" y="132" fill="#f6f4f0" font-size="66" font-weight="700" letter-spacing="-1">Cine<tspan fill="#f4b85a">Moy</tspan></text>
+    <text x="290" y="174" fill="#b9b2a8" font-size="20">Movies &amp; series, ready to play — with Farsi subtitles.</text>
+    <text x="290" y="206" fill="#7f7870" font-size="16">A compact streaming app for Windows, Android, the web and your TV.</text>
+    <text x="290" y="240" fill="#e59a32" font-size="13" font-weight="600" letter-spacing="3.2">WINDOWS    ANDROID    WEB    TV</text>
+  </g>
+
+  <rect x="90" y="264" width="1020" height="1" fill="url(#line)"/>
+</svg>
