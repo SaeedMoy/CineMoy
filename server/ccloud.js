@@ -57,12 +57,15 @@ const search = q => getJson(`/api/search/${encodeURIComponent(q)}/${API_KEY}/`).
 const seasons = id => getJson(`/api/season/by/serie/${Number(id) || 0}/${API_KEY}/`);
 
 // ---------------------------------------------------------------- matching
-// CCloud titles are mostly the original Latin name; strip punctuation and accents
-// so "Fast & Furious" and "fast and furious" still meet.
+// CCloud titles are mostly the original Latin name; strip punctuation so
+// "Fast & Furious" and "fast and furious" still meet.
+// No \p{…} escapes here: nodejs-mobile's V8 ships without unicode-property
+// data, and one such regex makes it fail to parse the whole server bundle
+// (which is what crashed the Android builds of 0.3.5 at startup).
 const norm = s => String(s || '')
   .toLowerCase()
-  .replace(/[\u0640\u064b-\u065f]/g, '')
-  .replace(/[^\p{L}\p{N}]+/gu, ' ')
+  .replace(/[\u0640\u064b-\u065f\u200c]/g, '')
+  .replace(/[^0-9A-Za-z\u00C0-\uFFFF]+/g, ' ')
   .trim();
 
 const scoreTitle = (got, want) => {
