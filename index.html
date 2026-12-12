@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -122,6 +122,18 @@
     }
     .top nav .cta-sm:hover { background: var(--accent-2); color: var(--accent-ink); }
 
+    .lang-toggle {
+      margin-left: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid var(--border-strong);
+      color: var(--muted);
+      font: 700 12px var(--sans);
+      cursor: pointer;
+    }
+    .lang-toggle:hover { color: var(--accent-2); border-color: var(--accent); }
+
     /* ── Hero */
     .hero { padding: clamp(44px, 6vw, 84px) 0 40px; }
     .hero-grid {
@@ -155,13 +167,11 @@
     }
     h1 em { font-style: normal; color: var(--accent-2); }
     .hero-copy p { margin: 0 0 14px; color: #cfc9bf; font-size: 17px; max-width: 46ch; }
-    .hero-copy .fa {
-      font-family: var(--fa);
-      direction: rtl;
-      text-align: right;
-      color: var(--muted);
+    .hero-copy .alt {
       font-size: 15px;
+      color: var(--muted);
       margin-bottom: 26px;
+      text-align: start;
     }
 
     .hero-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -195,7 +205,7 @@
     }
     .btn-ghost:hover { border-color: var(--accent); background: var(--bg-3); }
 
-    /* ── Interactive App Preview Mockup (mirrors CineMoy 0.3.0 UI) */
+    /* ── Interactive App Preview Mockup */
     .app-frame {
       background: var(--bg);
       border: 1px solid var(--border-strong);
@@ -305,7 +315,6 @@
       color: var(--text);
     }
 
-    /* Animated Farsi subtitle strip inside the preview */
     .mock-sub-bar {
       margin-top: 12px;
       padding: 8px 12px;
@@ -468,6 +477,71 @@
     .step-card li::before { content: counter(s, decimal-leading-zero); font: 600 12px/1.6 var(--mono); color: var(--accent-2); }
     .step-card code { font-family: var(--mono); font-size: 12.5px; color: var(--text); background: var(--bg); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--border); }
 
+    /* ── Donate */
+    .donate-lead { max-width: 62ch; color: #cfc9bf; font-size: 16px; margin: 0 0 28px; }
+    .donate-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .donate-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .donate-card .tag {
+      display: inline-block;
+      align-self: flex-start;
+      font: 700 11px/1 var(--mono);
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: rgba(229, 154, 50, .14);
+      color: var(--accent-2);
+    }
+    .donate-card h3 { margin: 0; font-size: 20px; font-weight: 800; }
+    .donate-card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .donate-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      align-self: flex-start;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--accent-2);
+      border-bottom: 1px solid rgba(229, 154, 50, .4);
+      direction: ltr;
+    }
+    .donate-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: auto;
+      padding: 12px 18px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 800;
+      font-size: 14px;
+      transition: background-color .15s;
+    }
+    .donate-btn:hover { background: var(--accent-2); }
+    .donate-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .donate-note {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      margin-top: 22px;
+      padding: 18px 20px;
+      background: rgba(229, 154, 50, .07);
+      border: 1px solid rgba(229, 154, 50, .25);
+      border-radius: var(--radius);
+    }
+    .donate-note strong { font-size: 15px; }
+    .donate-note p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .donate-note .heart { color: var(--accent-2); flex: none; margin-top: 3px; }
+    .donate-note svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
     /* ── Footer */
     footer { border-top: 1px solid var(--border); padding: 36px 0 48px; }
     .foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px 40px; }
@@ -475,15 +549,27 @@
     .foot nav { display: flex; gap: 22px; font-size: 14px; font-weight: 600; color: var(--muted); }
     .foot nav a:hover { color: var(--accent-2); }
 
+    /* ── Right-to-left (فارسی) */
+    html[dir="rtl"] body { font-family: var(--fa); }
+    html[dir="rtl"] h1, html[dir="rtl"] h2 { letter-spacing: 0; }
+    html[dir="rtl"] .top nav { margin-left: 0; margin-right: auto; }
+    html[dir="rtl"] .lang-toggle { margin-left: 0; margin-right: 6px; }
+    html[dir="rtl"] .mock-search { margin-left: 0; margin-right: auto; }
+    html[dir="rtl"] .mock-rail { border-right: 0; border-left: 1px solid var(--border); }
+    html[dir="rtl"] .spot li span:last-child { text-align: left; }
+    html[dir="rtl"] .spot .big { text-align: left; }
+    html[dir="rtl"] .row-right { direction: ltr; }
+    html[dir="rtl"] .after, html[dir="rtl"] .hero-copy p, html[dir="rtl"] .donate-lead { max-width: none; }
+
     @media (prefers-reduced-motion: no-preference) {
       .reveal { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
       .reveal.in { opacity: 1; transform: none; }
     }
 
     @media (max-width: 960px) {
-      .hero-grid, .dl-grid, .spot, .steps { grid-template-columns: 1fr; }
+      .hero-grid, .dl-grid, .spot, .steps, .donate-grid { grid-template-columns: 1fr; }
       .feats { grid-template-columns: 1fr 1fr; }
-      .hero-copy .fa { text-align: left; }
+      .hero-copy .alt { text-align: start; }
     }
     @media (max-width: 620px) {
       .top nav a:not(.cta-sm) { display: none; }
@@ -498,16 +584,18 @@
 <body>
   <header class="top">
     <div class="wrap top-in">
-      <a class="brand" href="#">
+      <a class="brand" href="#top">
         <span class="brand-badge"><img src="logo.svg" alt=""></span>
         <span>Cine<b>Moy</b></span>
       </a>
       <nav>
-        <a class="active" href="#top">Overview</a>
-        <a href="#features">Features</a>
-        <a href="#install">Install</a>
+        <a class="active" href="#top" data-i18n="nav-overview">Overview</a>
+        <a href="#features" data-i18n="nav-features">Features</a>
+        <a href="#install" data-i18n="nav-install">Install</a>
+        <a href="#donate" data-i18n="nav-donate">Donate</a>
         <a href="https://github.com/SaeedMoy/CineMoy" target="_blank" rel="noopener">GitHub</a>
-        <a class="cta-sm" href="#download">Download</a>
+        <button class="lang-toggle" id="langToggle" type="button" aria-label="Switch language">فارسی</button>
+        <a class="cta-sm" href="#download" data-i18n="nav-download">Download</a>
       </nav>
     </div>
   </header>
@@ -516,20 +604,19 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <div class="eyebrow"><i></i>Free &amp; Open Source · Windows, Mac, Linux, Android &amp; TV</div>
-          <h1>Every film.<br><em>In Farsi.</em></h1>
-          <p>Stream movies and series with 4K HDR, offline downloads, smart sorting, and automatic Farsi subtitles — designed for desktop, phone, and 10-foot TV remotes.</p>
-          <p class="fa" lang="fa">تماشای فیلم و سریال با زیرنویس فارسی خودکار، کیفیت 4K HDR، امکان دانلود و رابط کاربری اختصاصی تلویزیون.</p>
+          <div class="eyebrow"><i></i><span data-i18n="eyebrow">Free &amp; Open Source · Windows, Mac, Linux, Android &amp; TV</span></div>
+          <h1 data-i18n-html="hero-title">Every film.<br><em>In Farsi.</em></h1>
+          <p data-i18n="hero-lead">Stream movies and series with 4K HDR, offline downloads, smart sorting, and automatic Farsi subtitles — designed for desktop, phone, and 10-foot TV remotes.</p>
+          <p class="alt" id="heroAlt" dir="auto" lang="fa">تماشای فیلم و سریال با زیرنویس فارسی خودکار، کیفیت 4K HDR، امکان دانلود و رابط کاربری اختصاصی تلویزیون.</p>
           <div class="hero-actions">
             <a class="btn" id="heroBtn" href="#download">
               <span><span id="heroLabel">Download CineMoy</span><small id="heroMeta">Windows · macOS · Linux · Android</small></span>
               <svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5M4 20h16"/></svg>
             </a>
-            <a class="btn-ghost" href="#download">All platforms</a>
+            <a class="btn-ghost" href="#download" data-i18n="hero-all">All platforms</a>
           </div>
         </div>
 
-        <!-- App UI Preview matching CineMoy 0.3.0 -->
         <div class="app-frame" aria-hidden="true">
           <div class="mock-rail">
             <div class="mock-rail-logo"><img src="logo.svg" alt=""></div>
@@ -540,18 +627,18 @@
           </div>
           <div class="mock-main">
             <div class="mock-top">
-              <b>Home</b><span>Movies</span><span>Series</span><span>My List</span><span>Downloads</span>
-              <span class="mock-search">Search · ⌨</span>
+              <b data-i18n="mock-home">Home</b><span data-i18n="mock-movies">Movies</span><span data-i18n="mock-series">Series</span><span data-i18n="mock-list">My List</span><span data-i18n="mock-downloads">Downloads</span>
+              <span class="mock-search" data-i18n="mock-search">Search · ⌨</span>
             </div>
             <div class="mock-hero">
               <div class="mock-badges">
-                <span class="mock-pill">Featured · ★ 8.6 IMDb</span>
+                <span class="mock-pill" data-i18n="mock-pill">Featured · ★ 8.6 IMDb</span>
                 <span class="mock-hdr">DV · HDR10</span>
               </div>
-              <h3>Cinema on every screen</h3>
-              <p>One-click best torrent or Debrid source, automatic Persian subtitles with ±0.5s sync, and offline downloads.</p>
+              <h3 data-i18n="mock-title">Cinema on every screen</h3>
+              <p data-i18n="mock-desc">One-click best torrent or Debrid source, automatic Persian subtitles with ±0.5s sync, and offline downloads.</p>
               <div class="mock-cta">
-                <span class="mock-watch">▶ Watch Now</span>
+                <span class="mock-watch" data-i18n="mock-watch">▶ Watch Now</span>
                 <span class="mock-plus">+</span>
                 <span class="mock-plus">⬇</span>
               </div>
@@ -561,7 +648,7 @@
               </div>
             </div>
             <div class="mock-shelf">
-              <div class="mock-shelf-head">Popular Movies <span>Sort: IMDb ★ · Year · A–Z</span></div>
+              <div class="mock-shelf-head"><span data-i18n="mock-shelf">Popular Movies</span> <span data-i18n="mock-sort">Sort: IMDb ★ · Year · A–Z</span></div>
               <div class="mock-cards">
                 <div class="mock-card focus"><span class="rt">★ 8.8</span><div><div class="nm">Sci-Fi Epic</div><div class="yr">2025 · 4K HDR</div></div></div>
                 <div class="mock-card"><span class="rt">★ 8.4</span><div><div class="nm">Noir Thriller</div><div class="yr">2024 · 1080p</div></div></div>
@@ -579,7 +666,7 @@
         <div class="sec-head reveal">
           <div>
             <span class="mono">DOWNLOAD</span>
-            <h2>Get CineMoy. <em>It's free.</em></h2>
+            <h2 data-i18n-html="dl-title">Get CineMoy. <em>It's free.</em></h2>
           </div>
           <span class="mono" id="verLine">Latest release</span>
         </div>
@@ -587,20 +674,20 @@
         <div class="dl-grid reveal" id="dlGrid">
           <div class="dl-card" id="gAndroid">
             <div class="dl-card-head">
-              <h3>Android &amp; Android TV</h3>
+              <h3 data-i18n="g-android">Android &amp; Android TV</h3>
               <span class="mono">Android 7.0+</span>
             </div>
             <div class="dl-rows">
               <a class="row" data-asset="arm64" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-                <div><b>Phones &amp; newer TVs <span class="rec">Recommended</span></b><p>arm64-v8a · Most phones, Google TV, Chromecast</p></div>
+                <div><b><span data-i18n="dl-phones">Phones &amp; newer TVs</span> <span class="rec" data-i18n="rec">Recommended</span></b><p data-i18n="dl-phones-sub">arm64-v8a · Most phones, Google TV, Chromecast</p></div>
                 <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
               </a>
               <a class="row" data-asset="armv7" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-                <div><b>TV boxes &amp; sticks</b><p>armeabi-v7a · 32-bit Android TV boxes</p></div>
+                <div><b data-i18n="dl-boxes">TV boxes &amp; sticks</b><p data-i18n="dl-boxes-sub">armeabi-v7a · 32-bit Android TV boxes</p></div>
                 <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
               </a>
               <a class="row" data-asset="universal" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-                <div><b>Universal APK</b><p>Runs on any Android device</p></div>
+                <div><b data-i18n="dl-universal">Universal APK</b><p data-i18n="dl-universal-sub">Runs on any Android device</p></div>
                 <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
               </a>
             </div>
@@ -613,11 +700,11 @@
             </div>
             <div class="dl-rows">
               <a class="row" data-asset="setup" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-                <div><b>Installer <span class="rec">Recommended</span></b><p>Adds CineMoy to the Start menu</p></div>
+                <div><b><span data-i18n="dl-setup">Installer</span> <span class="rec" data-i18n="rec">Recommended</span></b><p data-i18n="dl-setup-sub">Adds CineMoy to the Start menu</p></div>
                 <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
               </a>
               <a class="row" data-asset="portable" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-                <div><b>Portable</b><p>No installation — run from any folder or USB</p></div>
+                <div><b data-i18n="dl-portable">Portable</b><p data-i18n="dl-portable-sub">No installation — run from any folder or USB</p></div>
                 <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
               </a>
             </div>
@@ -630,11 +717,11 @@
             </div>
             <div class="dl-rows">
               <a class="row" data-asset="macArm" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-                <div><b>Apple Silicon <span class="rec">Recommended</span></b><p>M1, M2, M3 &amp; M4 Macs</p></div>
+                <div><b><span data-i18n="dl-silicon">Apple Silicon</span> <span class="rec" data-i18n="rec">Recommended</span></b><p data-i18n="dl-silicon-sub">M1, M2, M3 &amp; M4 Macs</p></div>
                 <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
               </a>
               <a class="row" data-asset="macIntel" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-                <div><b>Intel</b><p>Macs with an Intel processor</p></div>
+                <div><b data-i18n="dl-intel">Intel</b><p data-i18n="dl-intel-sub">Macs with an Intel processor</p></div>
                 <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
               </a>
             </div>
@@ -647,18 +734,18 @@
             </div>
             <div class="dl-rows">
               <a class="row" data-asset="appimage" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-                <div><b>AppImage <span class="rec">Recommended</span></b><p>Single executable file for any distro</p></div>
+                <div><b><span>AppImage</span> <span class="rec" data-i18n="rec">Recommended</span></b><p data-i18n="dl-appimage-sub">Single executable file for any distro</p></div>
                 <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
               </a>
               <a class="row" data-asset="deb" href="https://github.com/SaeedMoy/CineMoy/releases/latest">
-                <div><b>Ubuntu / Debian (.deb)</b><p>Installs CineMoy into your app menu</p></div>
+                <div><b data-i18n="dl-deb">Ubuntu / Debian (.deb)</b><p data-i18n="dl-deb-sub">Installs CineMoy into your app menu</p></div>
                 <div class="row-right"><span class="size"></span><svg viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5"/></svg></div>
               </a>
             </div>
           </div>
         </div>
 
-        <p class="after reveal">Already installed? CineMoy checks for updates automatically. All releases on <a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener">GitHub Releases</a>.</p>
+        <p class="after reveal" data-i18n-html="dl-after">Already installed? CineMoy checks for updates automatically. All releases on <a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener">GitHub Releases</a>.</p>
       </div>
     </section>
 
@@ -667,16 +754,16 @@
         <div class="sec-head reveal">
           <div>
             <span class="mono">FEATURES</span>
-            <h2>Built for the <em>big screen</em> and beyond.</h2>
+            <h2 data-i18n-html="feats-title">Built for the <em>big screen</em> and beyond.</h2>
           </div>
         </div>
         <div class="feats reveal">
-          <div class="feat"><span class="tag">HDR &amp; DOLBY VISION</span><h3>Tagged &amp; ready</h3><p>HDR10, HDR10+, Dolby Vision, and HLG torrents are clearly tagged and filterable right in the source picker.</p></div>
-          <div class="feat"><span class="tag">SORTING</span><h3>IMDb, Year &amp; A–Z</h3><p>Sort any catalog, search result, or custom watchlist by IMDb rating, release year, or alphabetically without losing your place.</p></div>
-          <div class="feat"><span class="tag">OFFLINE DOWNLOADS</span><h3>Save &amp; watch later</h3><p>Download torrents or Debrid links directly in CineMoy with pause/resume and smooth offline playback.</p></div>
-          <div class="feat"><span class="tag">ANDROID TV</span><h3>Home Screen Quick Access</h3><p>Pin titles to your Android TV Home Screen channel and resume straight from Android TV's Play Next row.</p></div>
-          <div class="feat"><span class="tag">LOW MEMORY</span><h3>Smooth on TV boxes</h3><p>Adaptive ExoPlayer buffers, capped V8 heaps, and sliding-window piece streaming keep 1–2 GB RAM devices responsive.</p></div>
-          <div class="feat"><span class="tag">TV REMOTE + KB</span><h3>Effortless typing</h3><p>Full D-pad spatial navigation plus a built-in English &amp; Persian on-screen TV keyboard for Search and Settings.</p></div>
+          <div class="feat"><span class="tag">HDR &amp; DOLBY VISION</span><h3 data-i18n="feat-hdr">Tagged &amp; ready</h3><p data-i18n="feat-hdr-p">HDR10, HDR10+, Dolby Vision, and HLG torrents are clearly tagged and filterable right in the source picker.</p></div>
+          <div class="feat"><span class="tag">SORTING</span><h3 data-i18n="feat-sort">IMDb, Year &amp; A–Z</h3><p data-i18n="feat-sort-p">Sort any catalog, search result, or custom watchlist by IMDb rating, release year, or alphabetically without losing your place.</p></div>
+          <div class="feat"><span class="tag">OFFLINE DOWNLOADS</span><h3 data-i18n="feat-dl">Save &amp; watch later</h3><p data-i18n="feat-dl-p">Download torrents or Debrid links directly in CineMoy with pause/resume and smooth offline playback.</p></div>
+          <div class="feat"><span class="tag">ANDROID TV</span><h3 data-i18n="feat-tv">Home Screen Quick Access</h3><p data-i18n="feat-tv-p">Pin titles to your Android TV Home Screen channel and resume straight from Android TV's Play Next row.</p></div>
+          <div class="feat"><span class="tag">LOW MEMORY</span><h3 data-i18n="feat-mem">Smooth on TV boxes</h3><p data-i18n="feat-mem-p">Adaptive ExoPlayer buffers, capped V8 heaps, and sliding-window piece streaming keep 1–2 GB RAM devices responsive.</p></div>
+          <div class="feat"><span class="tag">TV REMOTE + KB</span><h3 data-i18n="feat-kb">Effortless typing</h3><p data-i18n="feat-kb-p">Full D-pad spatial navigation plus a built-in English &amp; Persian on-screen TV keyboard for Search and Settings.</p></div>
         </div>
       </div>
     </section>
@@ -686,12 +773,12 @@
         <div class="spot reveal">
           <div>
             <span class="mono">SUBTITLES</span>
-            <h2>Farsi, done <em>properly.</em></h2>
+            <h2 data-i18n-html="spot-title">Farsi, done <em>properly.</em></h2>
             <ul>
-              <li><span>Automatic providers</span><span>OpenSubtitles · SubDL</span></li>
-              <li><span>Release-aware matching</span><span>Same group ranked first</span></li>
-              <li><span>Legacy encoding repair</span><span>Windows-1256 → UTF-8 · ی/ک</span></li>
-              <li><span>Live timing adjustment</span><span>±0.5s sync from your remote</span></li>
+              <li><span data-i18n="spot-providers">Automatic providers</span><span>OpenSubtitles · SubDL</span></li>
+              <li><span data-i18n="spot-match">Release-aware matching</span><span data-i18n="spot-match-sub">Same group ranked first</span></li>
+              <li><span data-i18n="spot-enc">Legacy encoding repair</span><span>Windows-1256 → UTF-8 · ی/ک</span></li>
+              <li><span data-i18n="spot-sync">Live timing adjustment</span><span data-i18n="spot-sync-sub">±0.5s sync from your remote</span></li>
             </ul>
           </div>
           <div class="big" lang="fa">زیرنویس<br><span>فارسی خودکار</span></div>
@@ -704,42 +791,80 @@
         <div class="sec-head reveal">
           <div>
             <span class="mono">INSTALL</span>
-            <h2>Ready in <em>two minutes.</em></h2>
+            <h2 data-i18n-html="install-title">Ready in <em>two minutes.</em></h2>
           </div>
         </div>
         <div class="steps reveal">
           <div class="step-card">
             <h3>Android TV</h3>
             <ol>
-              <li><span>Install <b>Downloader</b> from the Play Store on your TV.</span></li>
-              <li><span>Enable unknown apps in Settings → Apps → Security.</span></li>
-              <li><span>Open <code>cinemoy.fun</code> and download the matching APK.</span></li>
-              <li><span>Open CineMoy and pin favorites to your TV Home row.</span></li>
+              <li><span data-i18n-html="inst-atv-1">Install <b>Downloader</b> from the Play Store on your TV.</span></li>
+              <li><span data-i18n="inst-atv-2">Enable unknown apps in Settings → Apps → Security.</span></li>
+              <li><span data-i18n-html="inst-atv-3">Open <code>cinemoy.fun</code> and download the matching APK.</span></li>
+              <li><span data-i18n="inst-atv-4">Open CineMoy and pin favorites to your TV Home row.</span></li>
             </ol>
           </div>
           <div class="step-card">
             <h3>Windows</h3>
             <ol>
-              <li><span>Download the <b>Installer</b> or <b>Portable</b> `.exe`.</span></li>
-              <li><span>If SmartScreen prompts, click More info → Run anyway.</span></li>
-              <li><span>Optionally enable LAN sharing in Settings to stream on LG webOS / Samsung Tizen TVs.</span></li>
+              <li><span data-i18n-html="inst-win-1">Download the <b>Installer</b> or <b>Portable</b> <code>.exe</code>.</span></li>
+              <li><span data-i18n="inst-win-2">If SmartScreen prompts, click More info → Run anyway.</span></li>
+              <li><span data-i18n="inst-win-3">Optionally enable LAN sharing in Settings to stream on LG webOS / Samsung Tizen TVs.</span></li>
             </ol>
           </div>
           <div class="step-card">
             <h3>macOS</h3>
             <ol>
-              <li><span>Open the <b>.dmg</b> and drag CineMoy to Applications.</span></li>
-              <li><span>Run once in Terminal: <code>xattr -cr /Applications/CineMoy.app</code></span></li>
-              <li><span>Launch CineMoy from Applications.</span></li>
+              <li><span data-i18n-html="inst-mac-1">Open the <b>.dmg</b> and drag CineMoy to Applications.</span></li>
+              <li><span data-i18n-html="inst-mac-2">Run once in Terminal: <code>xattr -cr /Applications/CineMoy.app</code></span></li>
+              <li><span data-i18n="inst-mac-3">Launch CineMoy from Applications.</span></li>
             </ol>
           </div>
           <div class="step-card">
             <h3>Linux</h3>
             <ol>
-              <li><span><b>AppImage:</b> allow executing as program, then double-click.</span></li>
-              <li><span><b>Ubuntu / Debian:</b> run <code>sudo apt install ./cinemoy_*.deb</code></span></li>
-              <li><span>Launch CineMoy from your applications menu.</span></li>
+              <li><span data-i18n-html="inst-lin-1"><b>AppImage:</b> allow executing as program, then double-click.</span></li>
+              <li><span data-i18n-html="inst-lin-2"><b>Ubuntu / Debian:</b> run <code>sudo apt install ./cinemoy_*.deb</code></span></li>
+              <li><span data-i18n="inst-lin-3">Launch CineMoy from your applications menu.</span></li>
             </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="donate">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div>
+            <span class="mono">DONATE</span>
+            <h2 data-i18n-html="donate-title">Support <em>the project.</em></h2>
+          </div>
+        </div>
+        <p class="donate-lead reveal" data-i18n="donate-lead">CineMoy is free, ad-free and built with love for movie nights. If it makes your evenings better, you can support its development with a donation — every contribution helps keep the project alive.</p>
+
+        <div class="donate-grid reveal">
+          <article class="donate-card">
+            <span class="tag" data-i18n="donate-rial-tag">Iran · Rial</span>
+            <h3 data-i18n="donate-rial">Rial donation</h3>
+            <a class="donate-link" href="https://reymit.ir/moyplays" target="_blank" rel="noopener">reymit.ir/moyplays ↗</a>
+            <p data-i18n="donate-rial-p">For viewers in Iran — quick and easy payment in Rials.</p>
+            <a class="donate-btn" href="https://reymit.ir/moyplays" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 20.3s-7.3-4.5-9.4-8.9C1.1 8.2 3.1 4.6 6.7 4.6c2.2 0 3.9 1.2 5.3 3.1 1.4-1.9 3.1-3.1 5.3-3.1 3.6 0 5.6 3.6 4.1 6.8-2.1 4.4-9.4 8.9-9.4 8.9z"/></svg><span data-i18n="donate-rial-btn">Donate in Rials</span></a>
+          </article>
+
+          <article class="donate-card">
+            <span class="tag" data-i18n="donate-crypto-tag">Worldwide · Crypto</span>
+            <h3 data-i18n="donate-crypto">Crypto donation</h3>
+            <a class="donate-link" href="https://donatr.ee/moy" target="_blank" rel="noopener">donatr.ee/moy ↗</a>
+            <p data-i18n="donate-crypto-p">For everyone, everywhere — support with Bitcoin and other cryptocurrencies.</p>
+            <a class="donate-btn" href="https://donatr.ee/moy" target="_blank" rel="noopener"><span>₿</span><span data-i18n="donate-crypto-btn">Donate with crypto</span></a>
+          </article>
+        </div>
+
+        <div class="donate-note reveal">
+          <span class="heart"><svg viewBox="0 0 24 24"><path d="M12 20.3s-7.3-4.5-9.4-8.9C1.1 8.2 3.1 4.6 6.7 4.6c2.2 0 3.9 1.2 5.3 3.1 1.4-1.9 3.1-3.1 5.3-3.1 3.6 0 5.6 3.6 4.1 6.8-2.1 4.4-9.4 8.9-9.4 8.9z"/></svg></span>
+          <div>
+            <strong data-i18n="donate-thanks">Thank you for supporting CineMoy</strong>
+            <p data-i18n="donate-note">Every donation goes toward development time, servers and subtitle sources. Thank you for watching.</p>
           </div>
         </div>
       </div>
@@ -748,17 +873,162 @@
 
   <footer>
     <div class="wrap foot">
-      <p>CineMoy doesn't host any videos; it finds streams from third-party sources. Only watch content you have the right to access in your country.</p>
+      <p data-i18n="foot-disclaimer">CineMoy doesn't host any videos; it finds streams from third-party sources. Only watch content you have the right to access in your country.</p>
       <nav>
         <a href="https://github.com/SaeedMoy/CineMoy" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="#download">Download</a>
+        <a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener" data-i18n="foot-releases">Releases</a>
+        <a href="#download" data-i18n="nav-download">Download</a>
       </nav>
     </div>
   </footer>
 
   <script>
     const REPO = 'SaeedMoy/CineMoy';
+
+    // ── Bilingual UI (English / فارسی). The choice is remembered on this device.
+    const STR = {
+      en: {
+        'nav-overview': 'Overview', 'nav-features': 'Features', 'nav-install': 'Install',
+        'nav-donate': 'Donate', 'nav-download': 'Download',
+        'eyebrow': 'Free & Open Source · Windows, Mac, Linux, Android & TV',
+        'hero-title': 'Every film.<br><em>In Farsi.</em>',
+        'hero-lead': 'Stream movies and series with 4K HDR, offline downloads, smart sorting, and automatic Farsi subtitles — designed for desktop, phone, and 10-foot TV remotes.',
+        'hero-alt': 'تماشای فیلم و سریال با زیرنویس فارسی خودکار، کیفیت 4K HDR، امکان دانلود و رابط کاربری اختصاصی تلویزیون.',
+        'hero-download': 'Download CineMoy', 'hero-for': 'Download for', 'hero-platforms': 'Windows · macOS · Linux · Android',
+        'hero-all': 'All platforms',
+        'mock-home': 'Home', 'mock-movies': 'Movies', 'mock-series': 'Series', 'mock-list': 'My List',
+        'mock-downloads': 'Downloads', 'mock-search': 'Search · ⌨',
+        'mock-pill': 'Featured · ★ 8.6 IMDb', 'mock-title': 'Cinema on every screen',
+        'mock-desc': 'One-click best torrent or Debrid source, automatic Persian subtitles with ±0.5s sync, and offline downloads.',
+        'mock-watch': '▶ Watch Now', 'mock-shelf': 'Popular Movies', 'mock-sort': 'Sort: IMDb ★ · Year · A–Z',
+        'dl-title': 'Get CineMoy. <em>It\'s free.</em>',
+        'ver-latest': 'Latest release',
+        'g-android': 'Android & Android TV',
+        'rec': 'Recommended',
+        'dl-phones': 'Phones & newer TVs', 'dl-phones-sub': 'arm64-v8a · Most phones, Google TV, Chromecast',
+        'dl-boxes': 'TV boxes & sticks', 'dl-boxes-sub': 'armeabi-v7a · 32-bit Android TV boxes',
+        'dl-universal': 'Universal APK', 'dl-universal-sub': 'Runs on any Android device',
+        'dl-setup': 'Installer', 'dl-setup-sub': 'Adds CineMoy to the Start menu',
+        'dl-portable': 'Portable', 'dl-portable-sub': 'No installation — run from any folder or USB',
+        'dl-silicon': 'Apple Silicon', 'dl-silicon-sub': 'M1, M2, M3 & M4 Macs',
+        'dl-intel': 'Intel', 'dl-intel-sub': 'Macs with an Intel processor',
+        'dl-appimage-sub': 'Single executable file for any distro',
+        'dl-deb': 'Ubuntu / Debian (.deb)', 'dl-deb-sub': 'Installs CineMoy into your app menu',
+        'dl-after': 'Already installed? CineMoy checks for updates automatically. All releases on <a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener">GitHub Releases</a>.',
+        'feats-title': 'Built for the <em>big screen</em> and beyond.',
+        'feat-hdr': 'Tagged & ready', 'feat-hdr-p': 'HDR10, HDR10+, Dolby Vision, and HLG torrents are clearly tagged and filterable right in the source picker.',
+        'feat-sort': 'IMDb, Year & A–Z', 'feat-sort-p': 'Sort any catalog, search result, or custom watchlist by IMDb rating, release year, or alphabetically without losing your place.',
+        'feat-dl': 'Save & watch later', 'feat-dl-p': 'Download torrents or Debrid links directly in CineMoy with pause/resume and smooth offline playback.',
+        'feat-tv': 'Home Screen Quick Access', 'feat-tv-p': 'Pin titles to your Android TV Home Screen channel and resume straight from Android TV\'s Play Next row.',
+        'feat-mem': 'Smooth on TV boxes', 'feat-mem-p': 'Adaptive ExoPlayer buffers, capped V8 heaps, and sliding-window piece streaming keep 1–2 GB RAM devices responsive.',
+        'feat-kb': 'Effortless typing', 'feat-kb-p': 'Full D-pad spatial navigation plus a built-in English & Persian on-screen TV keyboard for Search and Settings.',
+        'spot-title': 'Farsi, done <em>properly.</em>',
+        'spot-providers': 'Automatic providers', 'spot-match': 'Release-aware matching',
+        'spot-match-sub': 'Same group ranked first', 'spot-enc': 'Legacy encoding repair',
+        'spot-sync': 'Live timing adjustment', 'spot-sync-sub': '±0.5s sync from your remote',
+        'install-title': 'Ready in <em>two minutes.</em>',
+        'inst-atv-1': 'Install <b>Downloader</b> from the Play Store on your TV.',
+        'inst-atv-2': 'Enable unknown apps in Settings → Apps → Security.',
+        'inst-atv-3': 'Open <code>cinemoy.fun</code> and download the matching APK.',
+        'inst-atv-4': 'Open CineMoy and pin favorites to your TV Home row.',
+        'inst-win-1': 'Download the <b>Installer</b> or <b>Portable</b> <code>.exe</code>.',
+        'inst-win-2': 'If SmartScreen prompts, click More info → Run anyway.',
+        'inst-win-3': 'Optionally enable LAN sharing in Settings to stream on LG webOS / Samsung Tizen TVs.',
+        'inst-mac-1': 'Open the <b>.dmg</b> and drag CineMoy to Applications.',
+        'inst-mac-2': 'Run once in Terminal: <code>xattr -cr /Applications/CineMoy.app</code>',
+        'inst-mac-3': 'Launch CineMoy from Applications.',
+        'inst-lin-1': '<b>AppImage:</b> allow executing as program, then double-click.',
+        'inst-lin-2': '<b>Ubuntu / Debian:</b> run <code>sudo apt install ./cinemoy_*.deb</code>',
+        'inst-lin-3': 'Launch CineMoy from your applications menu.',
+        'donate-title': 'Support <em>the project.</em>',
+        'donate-lead': 'CineMoy is free, ad-free and built with love for movie nights. If it makes your evenings better, you can support its development with a donation — every contribution helps keep the project alive.',
+        'donate-rial-tag': 'Iran · Rial', 'donate-rial': 'Rial donation',
+        'donate-rial-p': 'For viewers in Iran — quick and easy payment in Rials.',
+        'donate-rial-btn': 'Donate in Rials',
+        'donate-crypto-tag': 'Worldwide · Crypto', 'donate-crypto': 'Crypto donation',
+        'donate-crypto-p': 'For everyone, everywhere — support with Bitcoin and other cryptocurrencies.',
+        'donate-crypto-btn': 'Donate with crypto',
+        'donate-thanks': 'Thank you for supporting CineMoy',
+        'donate-note': 'Every donation goes toward development time, servers and subtitle sources. Thank you for watching.',
+        'foot-disclaimer': 'CineMoy doesn\'t host any videos; it finds streams from third-party sources. Only watch content you have the right to access in your country.',
+        'foot-releases': 'Releases',
+      },
+      fa: {
+        'nav-overview': 'معرفی', 'nav-features': 'امکانات', 'nav-install': 'نصب',
+        'nav-donate': 'حمایت', 'nav-download': 'دانلود',
+        'eyebrow': 'رایگان و متن‌باز · ویندوز، مک، لینوکس، اندروید و تلویزیون',
+        'hero-title': 'هر فیلمی.<br><em>با زیرنویس فارسی.</em>',
+        'hero-lead': 'تماشای فیلم و سریال با کیفیت 4K HDR، دانلود برای تماشای آفلاین، مرتب‌سازی هوشمند و زیرنویس فارسی خودکار — مناسب دسکتاپ، گوشی و تلویزیون.',
+        'hero-alt': 'Stream movies and series with automatic Farsi subtitles, 4K HDR, offline downloads, and a TV-ready interface.',
+        'hero-download': 'دانلود CineMoy', 'hero-for': 'دانلود برای', 'hero-platforms': 'Windows · macOS · Linux · Android',
+        'hero-all': 'همهٔ پلتفرم‌ها',
+        'mock-home': 'خانه', 'mock-movies': 'فیلم‌ها', 'mock-series': 'سریال‌ها', 'mock-list': 'لیست من',
+        'mock-downloads': 'دانلودها', 'mock-search': 'جستجو · ⌨',
+        'mock-pill': 'ویژه · ★ 8.6 IMDb', 'mock-title': 'سینما روی هر صفحه‌نمایش',
+        'mock-desc': 'بهترین منبع تورنت یا Debrid با یک کلیک، زیرنویس فارسی خودکار با همگام‌سازی ±۰٫۵ ثانیه و دانلود آفلاین.',
+        'mock-watch': '▶ تماشا', 'mock-shelf': 'فیلم‌های محبوب', 'mock-sort': 'مرتب‌سازی: IMDb ★ · سال · الفبا',
+        'dl-title': 'CineMoy را بگیرید. <em>رایگان است.</em>',
+        'ver-latest': 'آخرین نسخه',
+        'g-android': 'اندروید و Android TV',
+        'rec': 'پیشنهادی',
+        'dl-phones': 'گوشی‌ها و تلویزیون‌های جدید', 'dl-phones-sub': 'arm64-v8a · بیشتر گوشی‌ها، Google TV، Chromecast',
+        'dl-boxes': 'باکس‌ها و استیک‌های تلویزیون', 'dl-boxes-sub': 'armeabi-v7a · باکس‌های ۳۲بیتی Android TV',
+        'dl-universal': 'APK جهانی', 'dl-universal-sub': 'اجرا روی هر دستگاه اندرویدی',
+        'dl-setup': 'نصب‌کننده', 'dl-setup-sub': 'CineMoy را به منوی استارت اضافه می‌کند',
+        'dl-portable': 'نسخهٔ همراه', 'dl-portable-sub': 'بدون نصب — از هر پوشه یا USB اجرا می‌شود',
+        'dl-silicon': 'اپل سیلیکون', 'dl-silicon-sub': 'مک‌های M1، M2، M3 و M4',
+        'dl-intel': 'اینتل', 'dl-intel-sub': 'مک‌های با پردازندهٔ اینتل',
+        'dl-appimage-sub': 'یک فایل اجرایی برای هر توزیع',
+        'dl-deb': 'اوبونتو / دبیان (.deb)', 'dl-deb-sub': 'CineMoy را در منوی برنامه‌ها نصب می‌کند',
+        'dl-after': 'نصب کرده‌اید؟ CineMoy خودش به‌روزرسانی می‌شود. همهٔ نسخه‌ها در <a href="https://github.com/SaeedMoy/CineMoy/releases" target="_blank" rel="noopener">GitHub Releases</a>.',
+        'feats-title': 'ساخته‌شده برای <em>صفحه‌نمایش بزرگ</em> و فراتر از آن.',
+        'feat-hdr': 'برچسب‌گذاری‌شده و آماده', 'feat-hdr-p': 'تورنت‌های HDR10، HDR10+، Dolby Vision و HLG در انتخاب منبع برچسب‌گذاری و قابل‌فیلتر هستند.',
+        'feat-sort': 'IMDb، سال و الفبا', 'feat-sort-p': 'هر فهرست، نتیجهٔ جستجو یا لیست سفارشی را بر اساس امتیاز IMDb، سال انتشار یا حروف الفبا مرتب کنید، بدون اینکه جایگاهتان از دست برود.',
+        'feat-dl': 'دانلود و تماشای بعدی', 'feat-dl-p': 'تورنت یا لینک Debrid را مستقیم در CineMoy دانلود کنید؛ با توقف/ادامه و پخش آفلاین روان.',
+        'feat-tv': 'دسترسی سریع از صفحهٔ اصلی', 'feat-tv-p': 'عنوان‌ها را به کانال صفحهٔ اصلی Android TV سنجاق کنید و از ردیف Play Next ادامه دهید.',
+        'feat-mem': 'روان روی باکس‌های تلویزیون', 'feat-mem-p': 'بافر تطبیقی ExoPlayer، حافظهٔ V8 محدود و استریم قطعه‌ای با پنجرهٔ لغزان برای دستگاه‌های ۱ تا ۲ گیگابایتی.',
+        'feat-kb': 'تایپ آسان', 'feat-kb-p': 'ناوبری کامل با D-pad و صفحه‌کلید روی‌صفحهٔ انگلیسی و فارسی برای جستجو و تنظیمات.',
+        'spot-title': 'زیرنویس فارسی، <em>به‌درستی.</em>',
+        'spot-providers': 'منابع خودکار', 'spot-match': 'تطبیق بر اساس نسخهٔ انتشار',
+        'spot-match-sub': 'همان گروه در اولویت', 'spot-enc': 'اصلاح کدگذاری قدیمی',
+        'spot-sync': 'همگام‌سازی زنده', 'spot-sync-sub': 'همگام‌سازی ±۰٫۵ ثانیه با کنترل از راه دور',
+        'install-title': 'در <em>دو دقیقه</em> آماده شوید.',
+        'inst-atv-1': 'اپ <b>Downloader</b> را از Play Store روی تلویزیون نصب کنید.',
+        'inst-atv-2': 'اجازهٔ نصب برنامه‌های ناشناس را در Settings → Apps → Security فعال کنید.',
+        'inst-atv-3': 'آدرس <code>cinemoy.fun</code> را باز کنید و APK متناسب را دانلود کنید.',
+        'inst-atv-4': 'CineMoy را باز کنید و علاقه‌مندی‌ها را به ردیف صفحهٔ اصلی تلویزیون سنجاق کنید.',
+        'inst-win-1': 'فایل <b>نصب‌کننده</b> یا <b>نسخهٔ همراه</b> <code>.exe</code> را دانلود کنید.',
+        'inst-win-2': 'اگر SmartScreen ظاهر شد، روی More info → Run anyway کلیک کنید.',
+        'inst-win-3': 'برای پخش روی تلویزیون‌های LG webOS / Samsung Tizen، اشتراک‌گذاری LAN را در تنظیمات فعال کنید.',
+        'inst-mac-1': 'فایل <b>.dmg</b> را باز کنید و CineMoy را به Applications بکشید.',
+        'inst-mac-2': 'یک‌بار در Terminal اجرا کنید: <code>xattr -cr /Applications/CineMoy.app</code>',
+        'inst-mac-3': 'CineMoy را از Applications باز کنید.',
+        'inst-lin-1': '<b>AppImage:</b> اجازهٔ اجرا بدهید (Allow executing) و دوبارکلیک کنید.',
+        'inst-lin-2': '<b>اوبونتو / دبیان:</b> <code>sudo apt install ./cinemoy_*.deb</code> را اجرا کنید.',
+        'inst-lin-3': 'CineMoy را از منوی برنامه‌ها باز کنید.',
+        'donate-title': 'از <em>پروژه</em> حمایت کنید.',
+        'donate-lead': 'CineMoy رایگان و بدون تبلیغات است و با عشق برای شب‌های فیلم ساخته شده. اگر شب‌هایتان را بهتر می‌کند، با یک دونیت از توسعه‌اش حمایت کنید — هر کمکی پروژه را زنده نگه می‌دارد.',
+        'donate-rial-tag': 'ایران · ریال', 'donate-rial': 'دونیت ریالی',
+        'donate-rial-p': 'برای کاربران داخل ایران — پرداخت سریع و آسان با ریال.',
+        'donate-rial-btn': 'حمایت با ریال',
+        'donate-crypto-tag': 'جهانی · کریپتو', 'donate-crypto': 'دونیت کریپتویی',
+        'donate-crypto-p': 'برای همه‌جای دنیا — حمایت با بیت‌کوین و ارزهای دیجیتال دیگر.',
+        'donate-crypto-btn': 'حمایت با کریپتو',
+        'donate-thanks': 'ممنون که از CineMoy حمایت می‌کنید',
+        'donate-note': 'هر دونیت صرف زمان توسعه، سرورها و منابع زیرنویس می‌شود. ممنون که CineMoy را تماشا می‌کنید.',
+        'foot-disclaimer': 'CineMoy هیچ ویدیویی را میزبانی نمی‌کند و فقط منابع استریم از سرویس‌های شخص سوم پیدا می‌کند. فقط محتوایی تماشا کنید که حق دسترسی به آن را در کشور خود دارید.',
+        'foot-releases': 'نسخه‌ها',
+      },
+    };
+
+    let lang = (() => {
+      try { const v = localStorage.getItem('cm-lang'); if (v === 'fa' || v === 'en') return v; } catch {}
+      return (navigator.language || '').toLowerCase().startsWith('fa') ? 'fa' : 'en';
+    })();
+    const t = k => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
+    const $ = s => document.querySelector(s);
+    const mb = n => Math.round(n / 1048576) + ' MB';
+
     const ua = navigator.userAgent;
     const OS = /Android/i.test(ua) ? 'android'
       : /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? ''
@@ -782,10 +1052,55 @@
       appimage: a => /\.AppImage$/i.test(a.name),
       deb: a => /\.deb$/i.test(a.name),
     };
-    const mb = n => Math.round(n / 1048576) + ' MB';
-    const $ = s => document.querySelector(s);
 
     const mine = PLATFORM[OS];
+    const found = {};
+    let relVersion = '';
+
+    function updateHero() {
+      const hero = mine && found[mine.asset];
+      if (hero) {
+        $('#heroBtn').href = hero.browser_download_url;
+        $('#heroLabel').textContent = `${t('hero-for')} ${mine.name}`;
+        $('#heroMeta').textContent = `v${relVersion} · ${mb(hero.size)}`;
+      } else {
+        $('#heroLabel').textContent = t('hero-download');
+        $('#heroMeta').textContent = t('hero-platforms');
+      }
+    }
+
+    function updateVerLine() {
+      if (!relVersion) { $('#verLine').textContent = t('ver-latest'); return; }
+      $('#verLine').textContent = `${lang === 'fa' ? 'نسخهٔ' : 'Version'} ${relVersion}`;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+      document.title = lang === 'fa'
+        ? 'CineMoy — فیلم و سریال با زیرنویس فارسی'
+        : 'CineMoy — Movies & series with Farsi subtitles';
+      document.querySelector('meta[name="description"]').content = lang === 'fa'
+        ? 'CineMoy پخش فیلم و سریال روی ویندوز، مک، لینوکس، اندروید و Android TV — با زیرنویس فارسی خودکار، کیفیت 4K HDR و دانلود آفلاین.'
+        : 'CineMoy streams movies and series on Windows, macOS, Linux, Android and Android TV — with automatic Farsi subtitles, 4K HDR, offline downloads, and TV quick access.';
+      document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+      $('#heroAlt').textContent = t('hero-alt');
+      $('#heroAlt').lang = lang === 'fa' ? 'en' : 'fa';
+      $('#langToggle').textContent = lang === 'fa' ? 'EN' : 'فارسی';
+      $('#langToggle').setAttribute('aria-label', lang === 'fa' ? 'Switch to English' : 'تغییر به فارسی');
+      updateHero();
+      updateVerLine();
+    }
+
+    $('#langToggle').onclick = () => {
+      lang = lang === 'fa' ? 'en' : 'fa';
+      try { localStorage.setItem('cm-lang', lang); } catch {}
+      applyLang();
+    };
+    applyLang();
+
+    // ── OS-aware download card + release links
     if (mine) {
       $('#dlGrid').prepend($(mine.group));
       $(mine.group).classList.add('mine');
@@ -804,8 +1119,7 @@
 
     Promise.all([fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then(r => (r.ok ? r.json() : Promise.reject(r.status))), intelMac])
       .then(([rel]) => {
-        const version = String(rel.tag_name || '').replace(/^v/i, '');
-        const found = {};
+        relVersion = String(rel.tag_name || '').replace(/^v/i, '');
         document.querySelectorAll('[data-asset]').forEach(el => {
           const a = (rel.assets || []).find(MATCH[el.dataset.asset]);
           if (!a) return;
@@ -813,16 +1127,12 @@
           el.href = a.browser_download_url;
           el.querySelector('.size').textContent = mb(a.size);
         });
-        const hero = mine && found[mine.asset];
-        if (hero) {
-          $('#heroBtn').href = hero.browser_download_url;
-          $('#heroLabel').textContent = `Download for ${mine.name}`;
-          $('#heroMeta').textContent = `v${version} · ${mb(hero.size)}`;
-        }
-        $('#verLine').textContent = `Version ${version} · ` + new Date(rel.published_at).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
+        updateHero();
+        updateVerLine();
       })
       .catch(() => {});
 
+    // ── Mock player animation (the Farsi subtitle demo)
     const lines = [
       'قطار ساعت نه حرکت می‌کنه.',
       'فکر می‌کنی هنوز وقت داریم؟',
