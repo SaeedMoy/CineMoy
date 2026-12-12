@@ -40,6 +40,7 @@ CineMoy is free and ad-free. If it makes your movie nights better, you can suppo
 |---|---|
 | **Catalog** | Cinemeta, the catalog Stremio uses: popular movies and series, genres, search and episodes. |
 | **Streams** | Torrentio with any configuration: quality filters, sorting, Real-Debrid, AllDebrid or Premiumize. |
+| **Direct sources** | CCloud, a free Persian catalogue of soft-subtitled and Persian-dubbed files, listed beside the torrents in their own tab. No peers, instant start. It is a third-party service and its file hosts only answer Iranian networks. |
 | **Torrent engine** | Built in with WebTorrent. Plays while downloading, with seeking. |
 | **Farsi subtitles** | Automatic search on OpenSubtitles (no key) and SubDL (free key; hosts the old Subscene archive), plus any Stremio subtitle addon. Encoding is fixed automatically (Windows-1256 → UTF-8), Arabic ي/ك become Persian ی/ک, and lines render right-to-left. Sync (±0.5s), size and color controls are in the player. |
 | **One UI, every screen** | Mouse and touch on desktop and phone; arrow keys and D-pad on TVs. |
@@ -130,6 +131,7 @@ Requires a modern TV web engine (roughly 2021+ models; Chromium 89+). If the UI 
 ### ⚙️ Settings
 
 - **Torrentio addon URL**: paste your configured link from <https://torrentio.strem.fun/configure>. Both `stremio://torrentio.strem.fun/…/manifest.json` and `https://…` work. With a debrid service, streams are instant and need no torrenting.
+- **CCloud direct sources**: on by default. Adds a *CCloud* tab to the sources list with soft-subtitled and Persian-dubbed files. Turn it off to see torrents only.
 - **SubDL API key**: free at <https://subdl.com/panel/api>. Strongly recommended: it has by far the most Farsi subtitles.
 - **Subtitle languages**, auto-enable best Farsi subtitle, subtitle size/color/background, extra subtitle addons, interface language (English / فارسی), server address.
 
@@ -145,6 +147,7 @@ Browsers and TVs play H.264/VP9/AV1 video with AAC/MP3/Opus audio. Many torrents
 ```
 server/index.js      HTTP API + static UI
 server/addons.js     Cinemeta + Torrentio (Stremio addon protocol)
+server/ccloud.js     CCloud direct sources (Persian soft-sub / dub catalogue)
 server/subtitles.js  subtitle providers, download, unzip, encoding fix, SRT/VTT/ASS parsing
 server/torrent.js    WebTorrent engine → ranged HTTP video streams
 server/transcode.js  optional ffmpeg probe / transcode
@@ -195,6 +198,7 @@ CineMoy رایگان و بدون تبلیغات است. اگر شب‌های ف�
 |---|---|
 | **کتابخانه** | Cinemeta، همان کتابخانهٔ Stremio: فیلم و سریال محبوب، ژانرها، جستجو و قسمت‌ها. |
 | **منابع پخش** | Torrentio با هر تنظیمی: فیلتر کیفیت، مرتب‌سازی، Real-Debrid، AllDebrid یا Premiumize. |
+| **منابع مستقیم** | CCloud، فهرست رایگان فارسی از فایل‌های زیرنویس‌چسبیده و دوبله، کنار تورنت‌ها و در زبانهٔ خودش. بدون همتا و پخش فوری. سرویسی متعلق به شخص سوم است و سرورهای فایلش فقط از شبکه‌های ایران پاسخ می‌دهند. |
 | **موتور تورنت** | داخلی با WebTorrent. هم‌زمان با دانلود پخش می‌شود و جلو/عقب بردن دارد. |
 | **زیرنویس فارسی** | جستجوی خودکار در OpenSubtitles (بدون کلید) و SubDL (کلید رایگان؛ آرشیو قدیمی Subscene اینجاست)، به‌علاوه هر افزونهٔ زیرنویس Stremio. کدگذاری خودکار اصلاح می‌شود (Windows-1256 ← UTF-8)، ي/ك عربی به ی/ک فارسی تبدیل می‌شوند و خطوط راست‌به‌چپ نمایش داده می‌شوند. همگام‌سازی (±۰.۵ ثانیه)، اندازه و رنگ در پخش‌کننده قابل تنظیم است. |
 | **یک رابط برای همه** | ماوس و لمس روی دسکتاپ و گوشی؛ کلیدهای جهت و D-pad روی تلویزیون. |
@@ -285,6 +289,7 @@ docker compose up -d --build   # سپس http://localhost:7070 را باز کنی
 ### ⚙️ تنظیمات
 
 - **نشانی افزونه Torrentio**: لینک تنظیم‌شدهٔ خود را از <https://torrentio.strem.fun/configure> بچسبانید. هر دو شکل `stremio://torrentio.strem.fun/…/manifest.json` و `https://…` کار می‌کنند. با سرویس debrid، پخش فوری است و به تورنت نیاز ندارد.
+- **منابع مستقیم CCloud**: به‌صورت پیش‌فرض روشن است. زبانهٔ *CCloud* را به فهرست منابع اضافه می‌کند: فایل‌های زیرنویس‌چسبیده و دوبلهٔ فارسی. برای دیدن فقط تورنت‌ها خاموشش کنید.
 - **کلید API ساب‌دی‌ال (SubDL)**: رایگان از <https://subdl.com/panel/api>. قویاً پیشنهاد می‌شود: بیشترین زیرنویس فارسی را دارد.
 - **زبان‌های زیرنویس**، فعال‌سازی خودکار بهترین زیرنویس فارسی، اندازه/رنگ/پس‌زمینهٔ زیرنویس، افزونه‌های زیرنویس اضافی، زبان رابط (English / فارسی)، نشانی سرور.
 
@@ -300,6 +305,7 @@ docker compose up -d --build   # سپس http://localhost:7070 را باز کنی
 ```
 server/index.js      HTTP API + رابط استاتیک
 server/addons.js     Cinemeta + Torrentio (پروتکل افزونهٔ Stremio)
+server/ccloud.js     منابع مستقیم CCloud (فهرست زیرنویس‌چسبیده و دوبلهٔ فارسی)
 server/subtitles.js  منابع زیرنویس، دانلود، از حالت فشرده درآوردن، اصلاح کدگذاری، تجزیهٔ SRT/VTT/ASS
 server/torrent.js    موتور WebTorrent ← استریم ویدیوی HTTP با پشتیبانی از بازه
 server/transcode.js  بررسی/تبدیل اختیاری با ffmpeg

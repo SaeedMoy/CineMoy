@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import * as addons from './addons.js';
+import * as ccloud from './ccloud.js';
 import * as subs from './subtitles.js';
 import * as torrent from './torrent.js';
 import * as ffmpeg from './transcode.js';
@@ -77,6 +78,17 @@ export function createApp(ctx) {
   app.get('/api/streams/:type/:id', wrap(async (req, res) => {
     const list = await addons.streams(req.params.type, req.params.id, req.query.addon);
     res.json(list.map(s => (s.url ? { ...s, ref: refFor(s.url) } : s)));
+  }));
+
+  // Direct (non-torrent) sources from the CCloud catalogue, listed beside the torrents.
+  app.get('/api/ccloud/:type/:id', wrap(async (req, res) => {
+    const list = await ccloud.sources({
+      type: req.params.type,
+      id: req.params.id,
+      name: String(req.query.title || ''),
+      year: req.query.year,
+    });
+    res.json(list.map(s => ({ ...s, ref: refFor(s.url) })));
   }));
 
   app.get('/api/subtitles/:type/:id', wrap(async (req, res) => {

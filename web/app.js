@@ -16,7 +16,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('pp.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('pp.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const DEFAULTS = { apiBase: '', torrentio: '', subdlKey: '', subLangs: 'fa,en', subAddons: '', subSize: 34, subColor: '#ffffff', subBg: 'rgba(0,0,0,0.52)', autoSub: true, quality: '1080p' };
+const DEFAULTS = { apiBase: '', torrentio: '', subdlKey: '', subLangs: 'fa,en', subAddons: '', subSize: 34, subColor: '#ffffff', subBg: 'rgba(0,0,0,0.52)', autoSub: true, quality: '1080p', ccloud: true };
 let settings = { ...DEFAULTS, ...store.get('settings', {}) };
 let serverConfig = { ffmpeg: false, defaults: {} };
 
@@ -85,6 +85,27 @@ function cachedJSON(p, ttlMs = 10 * 60 * 1000) {
   return promise;
 }
 const streamsPath = (type, videoId) => `/api/streams/${type}/${encodeURIComponent(videoId)}?addon=${encodeURIComponent(settings.torrentio)}`;
+const ccloudPath = (meta, videoId) => `/api/ccloud/${meta.type}/${encodeURIComponent(videoId)}?title=${encodeURIComponent(meta.name || '')}&year=${encodeURIComponent(meta.year || '')}`;
+
+// A third-party catalogue must never hold up the source list: after `ms` the
+// request is dropped from this view (it keeps running and fills the cache).
+const capped = (p, ms = 5000) => Promise.race([p, new Promise(r => setTimeout(() => r([]), ms))]);
+
+// Torrents and CCloud direct files, loaded side by side: one failing must not
+// hide the other. `error` is set only when the torrent list itself failed.
+async function loadSourceGroups(meta, videoId) {
+  const cc = settings.ccloud === false ? Promise.resolve([]) : cachedJSON(ccloudPath(meta, videoId), 15 * 60 * 1000);
+  const [torrents, ccloudRows] = await Promise.allSettled([
+    cachedJSON(streamsPath(meta.type, videoId), 5 * 60 * 1000),
+    capped(cc),
+  ]);
+  const take = r => (r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
+  return {
+    torrents: take(torrents),
+    ccloud: take(ccloudRows),
+    error: torrents.status === 'rejected' ? torrents.reason : null,
+  };
+}
 
 // Inline icons: symbol characters (♥, ✕…) are missing from many TV fonts.
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -501,7 +522,10 @@ function prefetch(m) {
   if (!m) return;
   prefetchTimer = setTimeout(() => {
     cachedJSON(`/api/meta/${m.type}/${encodeURIComponent(m.id)}`).catch(() => {});
-    if (m.type === 'movie') cachedJSON(streamsPath('movie', m.id), 5 * 60 * 1000).catch(() => {});
+    if (m.type === 'movie') {
+      cachedJSON(streamsPath('movie', m.id), 5 * 60 * 1000).catch(() => {});
+      if (settings.ccloud !== false) cachedJSON(ccloudPath(m, m.id), 15 * 60 * 1000).catch(() => {});
+    }
   }, 700);
 }
 
@@ -1367,6 +1391,7 @@ function pickBest(list, { same, bingeGroup } = {}) {
     let x = order.indexOf(qOf(s)) * 100;
     if (s.infoHash) x += s.seeders < 3 ? 400 : -Math.min(60, Math.log2(s.seeders + 1) * 10);
     else x -= 60; // debrid link: instant
+    if (s.provider) x += 90; // torrents stay the default: the direct file hosts can be network-bound or Iran-only
     if (isHardCodec(s) && !canPlayHardCodecs()) x += 300;
     if (FARSI_AUDIO.test(s.release + s.filename)) x -= 20;
     else if (FOREIGN_DUB.test(s.release)) x += 120; // likely starts with Russian/Italian/… audio
@@ -1407,7 +1432,7 @@ async function detail(type, id, videoId) {
     </section>
     <div class="detail-body ${type === 'series' ? 'split' : ''}">
       ${type === 'series' ? `<div><h2>${T('Episodes')}</h2><select class="season focusable" id="seasonSel"></select><div class="episodes" id="eps"></div></div>` : ''}
-      <div><h2 id="srcTitle">${T('Sources')}</h2><div class="chips" id="qChips"></div><div class="sources" id="sources"></div></div>
+      <div><h2 id="srcTitle">${T('Sources')}</h2><div class="chips" id="pChips"></div><div class="chips" id="qChips"></div><div class="sources" id="sources"></div></div>
     </div></div>`);
   renderLibActions(meta);
 
@@ -1448,24 +1473,27 @@ async function loadSources(meta, video) {
   const videoId = video ? video.id : meta.id;
   const epLabel = video ? ` S${video.season} E${video.episode}` : '';
   $('#srcTitle').textContent = video ? T('Sources · S{season} E{episode}', { season: video.season, episode: video.episode }) : T('Sources');
+  $('#pChips').innerHTML = '';
   $('#qChips').innerHTML = '';
   box.innerHTML = Array.from({ length: 5 }, () => '<div class="skeleton" style="height:4.2rem"></div>').join('');
   actions.innerHTML = `<button class="pill primary play-btn" disabled>${T('Finding the best source…')}</button>`;
-  let list;
-  try {
-    list = await cachedJSON(streamsPath(meta.type, videoId), 5 * 60 * 1000);
-  } catch (e) {
-    if (token === sourcesToken) { box.innerHTML = `<div class="error">${esc(T('Torrentio error: {error}', { error: e.message }))}</div>`; actions.innerHTML = ''; }
+  const { torrents, ccloud: ccloudRows, error } = await loadSourceGroups(meta, videoId);
+  if (token !== sourcesToken) return;
+  const list = [...torrents, ...ccloudRows];
+  if (!list.length) {
+    box.innerHTML = error
+      ? `<div class="error">${esc(T('Torrentio error: {error}', { error: error.message }))}</div>`
+      : `<div class="empty">${T('No sources found for this title.')}</div>`;
+    actions.innerHTML = '';
     return;
   }
-  if (token !== sourcesToken) return;
-  if (!list.length) { box.innerHTML = `<div class="empty">${T('No sources found for this title.')}</div>`; actions.innerHTML = ''; return; }
 
   // One-click play: resume with the same source if there is saved progress for this video.
   const saved = progress.get(meta.id);
   const resume = saved?.videoId === videoId && saved.pos > 30 ? saved : null;
   const best = pickBest(list, { same: resume?.src });
-  const facts = [qOf(best), best.size, best.infoHash ? `👤 ${best.seeders}` : '⚡ Debrid'].filter(Boolean).map(esc).join(' · ');
+  const bestTag = best.provider ? `⚡ ${T('Direct')}` : best.infoHash ? `👤 ${best.seeders}` : '⚡ Debrid';
+  const facts = [qOf(best), best.size, bestTag].filter(Boolean).map(esc).join(' · ');
   actions.innerHTML = `<button class="pill primary play-btn focusable" id="playBest">▶ ${resume ? T('Resume{episode} · {time}', { episode: epLabel, time: fmtTime(resume.pos) }) : T('Play{episode}', { episode: epLabel })}</button>
     <button class="pill ghost lib-btn focusable" id="dlBest">${ICON.download}<span>${T('Download')}</span></button>
     <span class="play-src">${facts}</span>`;
@@ -1474,40 +1502,72 @@ async function loadSources(meta, video) {
   // On a TV nothing is focused after navigation: start on the Play button.
   if (!view.contains(document.activeElement) || document.activeElement === document.body) $('#playBest').focus();
 
-  const hasHdr = list.some(s => !!hdrLabel(s));
-  const qualities = ['All', ...['4K', '1080p', '720p', 'SD'].filter(q => list.some(s => qOf(s) === q)), ...(hasHdr ? ['HDR'] : [])];
+  // "All / Torrents / CCloud" stays out of the way until both kinds are present.
+  let provider = 'all';
   let filter = 'All';
+  const providerRows = () => (provider === 'all' ? list : list.filter(s => (provider === 'torrent' ? !s.provider : s.provider === provider)));
+
+  const renderChips = () => {
+    const rows = providerRows();
+    const hasHdr = rows.some(s => !!hdrLabel(s));
+    const qualities = ['All', ...['4K', '1080p', '720p', 'SD'].filter(q => rows.some(s => qOf(s) === q)), ...(hasHdr ? ['HDR'] : [])];
+    if (!qualities.includes(filter)) filter = 'All';
+    $('#qChips').innerHTML = qualities.map(q => `<button class="chip focusable ${q === filter ? 'active' : ''}" data-q="${q}">${esc(T(q))}</button>`).join('');
+    $('#qChips').querySelectorAll('.chip').forEach(c => c.onclick = () => {
+      filter = c.dataset.q;
+      $('#qChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === c));
+      render();
+    });
+  };
+
   const render = () => {
-    const shown = list.filter(s => filter === 'All' || (filter === 'HDR' ? !!hdrLabel(s) : qOf(s) === filter));
-    box.innerHTML = shown.map(s => {
-      const q = qOf(s);
-      const hdr = hdrLabel(s);
-      const idx = list.indexOf(s);
-      return `<div class="src-row">
-        <button class="src focusable" data-i="${idx}">
-          <div class="q ${q === '4K' ? 'k4' : q === '1080p' ? 'p1080' : ''}">${q}</div>
-          <div><div class="rel">${esc(s.release)}</div>
-            <div class="facts">${s === best ? `<span class="badge best">★ ${T('Best pick')}</span>` : ''}${hdr ? `<span class="badge hdr">${esc(hdr)}</span>` : ''}${s.size ? `<span>💾 ${esc(s.size)}</span>` : ''}${s.infoHash ? `<span class="seed">👤 ${s.seeders}</span>` : '<span class="seed">⚡ Debrid</span>'}
-              ${s.source ? `<span>${esc(s.source)}</span>` : ''}
-              ${FARSI_AUDIO.test(s.release + s.filename) ? `<span class="badge fa">${T('Farsi audio')}</span>` : ''}
-              ${isHardCodec(s) && !canPlayHardCodecs() ? `<span class="badge" title="${esc(T('Browsers usually cannot decode this codec. Install ffmpeg on the server.'))}">${T('may not play')}</span>` : ''}
-            </div></div>
-          <div class="muted">▶</div>
-        </button>
-        <button class="src-dl focusable" data-dl-i="${idx}" title="${esc(T('Download'))}" aria-label="${esc(T('Download {name}', { name: s.release }))}">${ICON.download}</button>
-        <button class="src-copy focusable" data-copy-i="${idx}" title="${esc(T('Copy link'))}" aria-label="${esc(T('Copy link for {name}', { name: s.release }))}">${ICON.copy}</button>
-      </div>`;
-    }).join('') || `<div class="empty">${T('No sources in this quality.')}</div>`;
+    const shown = providerRows().filter(s => filter === 'All' || (filter === 'HDR' ? !!hdrLabel(s) : qOf(s) === filter));
+    box.innerHTML = (error && !torrents.length ? `<div class="hint">${esc(T('Torrents unavailable: {error}', { error: error.message }))}</div>` : '')
+      + (shown.map(s => {
+        const q = qOf(s);
+        const hdr = hdrLabel(s);
+        const idx = list.indexOf(s);
+        const farsi = s.provider === 'ccloud'
+          ? (s.kind === 'dub'
+            ? `<span class="badge fa">${T('Farsi audio')}</span>`
+            : s.kind === 'sub' ? `<span class="badge">${T('Farsi subtitles')}</span>` : '')
+          : FARSI_AUDIO.test(s.release + s.filename) ? `<span class="badge fa">${T('Farsi audio')}</span>` : '';
+        return `<div class="src-row">
+          <button class="src focusable" data-i="${idx}">
+            <div class="q ${q === '4K' ? 'k4' : q === '1080p' ? 'p1080' : ''}">${q}</div>
+            <div><div class="rel">${esc(s.release)}</div>
+              <div class="facts">${s === best ? `<span class="badge best">★ ${T('Best pick')}</span>` : ''}${hdr ? `<span class="badge hdr">${esc(hdr)}</span>` : ''}${s.size ? `<span>💾 ${esc(s.size)}</span>` : ''}${s.infoHash ? `<span class="seed">👤 ${s.seeders}</span>` : `<span class="seed">⚡ ${s.provider ? T('Direct') : 'Debrid'}</span>`}
+                ${s.source ? `<span>${esc(s.source)}</span>` : ''}
+                ${farsi}
+                ${isHardCodec(s) && !canPlayHardCodecs() ? `<span class="badge" title="${esc(T('Browsers usually cannot decode this codec. Install ffmpeg on the server.'))}">${T('may not play')}</span>` : ''}
+              </div></div>
+            <div class="muted">▶</div>
+          </button>
+          <button class="src-dl focusable" data-dl-i="${idx}" title="${esc(T('Download'))}" aria-label="${esc(T('Download {name}', { name: s.release }))}">${ICON.download}</button>
+          <button class="src-copy focusable" data-copy-i="${idx}" title="${esc(T('Copy link'))}" aria-label="${esc(T('Copy link for {name}', { name: s.release }))}">${ICON.copy}</button>
+        </div>`;
+      }).join('') || `<div class="empty">${T('No sources in this quality.')}</div>`);
     box.querySelectorAll('.src').forEach(b => b.onclick = () => player.open({ meta, video, stream: list[b.dataset.i] }));
     box.querySelectorAll('.src-dl').forEach(b => b.onclick = () => startDownload(meta, video, list[b.dataset.dlI]));
     box.querySelectorAll('.src-copy').forEach(b => b.onclick = () => copyText(streamCopyUrl(list[b.dataset.copyI], meta, video)));
   };
-  $('#qChips').innerHTML = qualities.map(q => `<button class="chip focusable ${q === filter ? 'active' : ''}" data-q="${q}">${esc(T(q))}</button>`).join('');
-  $('#qChips').querySelectorAll('.chip').forEach(c => c.onclick = () => {
-    filter = c.dataset.q;
-    $('#qChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === c));
-    render();
-  });
+
+  const providerTabs = [
+    ['all', T('All sources')],
+    ...(torrents.length ? [['torrent', T('Torrents')]] : []),
+    ...(ccloudRows.length ? [['ccloud', 'CCloud']] : []),
+  ];
+  if (providerTabs.length > 1) {
+    $('#pChips').innerHTML = providerTabs.map(([v, l]) => `<button class="chip focusable ${v === provider ? 'active' : ''}" data-p="${v}">${esc(l)}</button>`).join('');
+    $('#pChips').querySelectorAll('.chip').forEach(c => c.onclick = () => {
+      provider = c.dataset.p;
+      filter = 'All';
+      $('#pChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === c));
+      renderChips();
+      render();
+    });
+  }
+  renderChips();
   render();
 }
 
@@ -1883,8 +1943,8 @@ const player = (() => {
     const { meta, stream } = st;
     showLoading(T('Finding S{season}E{episode}…', { season: next.season, episode: next.episode }));
     try {
-      const list = await cachedJSON(streamsPath('series', next.id), 5 * 60 * 1000);
-      const pick = pickBest(list, { bingeGroup: stream.bingeGroup });
+      const { torrents, ccloud: ccRows } = await loadSourceGroups(meta, next.id);
+      const pick = pickBest([...torrents, ...ccRows], { bingeGroup: stream.bingeGroup });
       if (!pick) throw new Error(T('No sources for next episode'));
       open({ meta, video: next, stream: pick, resumeAt: 0 });
     } catch (e) {
@@ -2142,6 +2202,9 @@ async function openSettings(opts = {}) {
     ${kbRowHtml(`<input id="sTorrentio" class="focusable" placeholder="${esc(serverConfig.defaults.torrentio || 'https://torrentio.strem.fun')}" value="${esc(settings.torrentio)}">`, 'sTorrentio', T('Torrentio addon URL'))}
     <div class="hint">${T('Leave empty for the default. To filter qualities or use Real-Debrid / AllDebrid / Premiumize, open {link}, then copy the install link (stremio://… or https://…/manifest.json) here.', { link: '<a href="https://torrentio.strem.fun/configure" target="_blank" rel="noopener">torrentio.strem.fun/configure</a>' })}</div>
 
+    <label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" id="sCcloud" class="focusable" style="width:auto" ${settings.ccloud !== false ? 'checked' : ''}> ${T('Add CCloud direct sources beside the torrents')}</label>
+    <div class="hint">${T('Soft-subtitled and Persian-dubbed files that start instantly, with no peers to wait for. The catalogue and its file servers are third-party and only answer Iranian networks, so try one before relying on it.')}</div>
+
     <label for="sSubdl">${T('SubDL API key')}</label>
     ${kbRowHtml(`<input id="sSubdl" class="focusable" value="${esc(settings.subdlKey)}" placeholder="${esc(T('Optional, but strongly recommended for Farsi'))}">`, 'sSubdl', T('SubDL API key'))}
     <div class="hint">${T('Free at {link}. SubDL has the largest collection of Farsi subtitles (it hosts the old Subscene archive). OpenSubtitles is always searched without a key.', { link: '<a href="https://subdl.com/panel/api" target="_blank" rel="noopener">subdl.com/panel/api</a>' })}</div>
@@ -2209,6 +2272,7 @@ async function openSettings(opts = {}) {
       ...settings,
       quality: $('#sQuality').value,
       torrentio: $('#sTorrentio').value.trim(),
+      ccloud: $('#sCcloud').checked,
       subdlKey: $('#sSubdl').value.trim(),
       subLangs: $('#sLangs').value,
       autoSub: $('#sAuto').checked,
