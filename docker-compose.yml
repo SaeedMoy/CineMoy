@@ -8,8 +8,11 @@ services:
     ports:
       - "7070:7070"
       - "6881:6881/tcp" # torrent peers (incoming connections = more peers, faster start)
-      - "6881:6881/udp" # DHT / uTP
+      - "6882:6882/udp" # DHT (separate port from torrentPort to avoid EADDRINUSE)
     environment:
+      CINEMOY_TORRENT_PORT: "6881"
+      CINEMOY_DHT_PORT: "6882"
+      CINEMOY_UTP: "0"          # disabled on Alpine/musl to avoid utp-native segfaults
       CINEMOY_UPLOAD_LIMIT: "200" # KB/s, -1 = unlimited
     volumes:
       - cinemoy-cache:/cache

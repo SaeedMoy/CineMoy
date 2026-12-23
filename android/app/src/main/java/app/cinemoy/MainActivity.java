@@ -2,16 +2,24 @@ package app.cinemoy;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.DocumentsContract;
+import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -31,11 +39,15 @@ import java.net.URL;
 /** Hosts the CineMoy web UI (served by the in-app engine) and hands playback to PlayerActivity. */
 public class MainActivity extends Activity {
     private static final int REQUEST_PLAYER = 1;
+    private static final int REQUEST_SAVE_FILE = 2;
+    private static final int REQUEST_PICK_DIR = 3;
     private static final String UPDATE_PREFIX = "https://github.com/SaeedMoy/CineMoy/releases/download/";
 
     private WebView web;
     private View splash;
     private String pendingHash = "";
+    private volatile String pendingSaveUrl;
+    private volatile String pendingSaveName;
 
     private static String extractDeepHash(Intent intent) {
         if (intent == null || intent.getData() == null) return "";
@@ -59,9 +71,18 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true); // settings, continue-watching
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUserAgentString(s.getUserAgentString() + " CineMoyAndroid/1");
-        web.setBackgroundColor(0xFF0B0A09);
+        web.setBackgroundColor(0xFF0C0C0D);
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
+        // Prevent air-mouse/pointer drags on Android TV from entering text-selection mode.
+        web.setLongClickable(false);
+        web.setOnLongClickListener(v -> true);
         pendingHash = extractDeepHash(getIntent());
         web.addJavascriptInterface(new Bridge(), "CineMoyAndroid");
+        web.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
+            String fileName = URLUtil.guessFileName(url, contentDisposition, mimetype);
+            startSaveFile(url, fileName, mimetype);
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -180,6 +201,35 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_PICK_DIR) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri tree = data.getData();
+                int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                try {
+                    getContentResolver().takePersistableUriPermission(tree, flags);
+                } catch (Exception ignored) {
+                }
+                String label = formatTreeLabel(tree);
+                getSharedPreferences("downloads", MODE_PRIVATE)
+                        .edit()
+                        .putString("tree_uri", tree.toString())
+                        .putString("tree_label", label)
+                        .apply();
+                callJs("__cmDownloadDirPicked", label);
+            }
+            return;
+        }
+        if (requestCode == REQUEST_SAVE_FILE) {
+            String url = pendingSaveUrl;
+            String name = pendingSaveName;
+            pendingSaveUrl = null;
+            pendingSaveName = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && url != null) {
+                Uri dest = data.getData();
+                new Thread(() -> copyUrlToUri(url, dest, name, false), "save-file").start();
+            }
+            return;
+        }
         if (requestCode != REQUEST_PLAYER) return;
         long pos = data != null ? data.getLongExtra(PlayerActivity.EXTRA_POSITION, 0) : 0;
         long dur = data != null ? data.getLongExtra(PlayerActivity.EXTRA_DURATION, 0) : 0;
@@ -190,7 +240,18 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) goFullscreen();
+        // Do not re-assert immersive fullscreen while the TV/mobile soft keyboard (IME) is visible,
+        // as hiding system bars while typing can dismiss Android TV's default keyboard.
+        if (hasFocus && !isImeVisible()) goFullscreen();
+    }
+
+    private boolean isImeVisible() {
+        View decor = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsets insets = decor.getRootWindowInsets();
+            return insets != null && insets.isVisible(WindowInsets.Type.ime());
+        }
+        return false;
     }
 
     private void goFullscreen() {
@@ -211,6 +272,154 @@ public class MainActivity extends Activity {
     private void callJs(String fn, String arg) {
         String js = "window." + fn + " && window." + fn + "(" + JSONObject.quote(arg) + ")";
         runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    private static String formatTreeLabel(Uri treeUri) {
+        try {
+            String docId = DocumentsContract.getTreeDocumentId(treeUri);
+            if (docId != null && !docId.isEmpty()) {
+                return docId.replaceFirst("^primary:", "Internal Storage/");
+            }
+        } catch (Exception ignored) {
+        }
+        return treeUri.getLastPathSegment() != null ? treeUri.getLastPathSegment() : "Selected folder";
+    }
+
+    private void pickDownloadDir() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, REQUEST_PICK_DIR);
+        } catch (ActivityNotFoundException e) {
+            callJs("__cmSaveError", "no folder picker available on this device");
+        }
+    }
+
+    private void saveToChosenDir(String url, String fileName, String mimeType) {
+        if (url == null || (!url.startsWith(NodeEngine.BASE_URL + "/") && !url.startsWith("http://127.0.0.1:"))) {
+            callJs("__cmSaveError", "invalid download address");
+            return;
+        }
+        String cleanName = (fileName != null && !fileName.trim().isEmpty()) ? fileName.trim() : "video.mp4";
+        String cleanMime = (mimeType != null && !mimeType.trim().isEmpty()) ? mimeType.trim() : "application/octet-stream";
+        String savedTree = getSharedPreferences("downloads", MODE_PRIVATE).getString("tree_uri", "");
+        if (savedTree == null || savedTree.isEmpty()) {
+            startSaveFile(url, cleanName, cleanMime);
+            return;
+        }
+        new Thread(() -> {
+            try {
+                Uri treeUri = Uri.parse(savedTree);
+                Uri parentDoc = DocumentsContract.buildDocumentUriUsingTree(
+                        treeUri, DocumentsContract.getTreeDocumentId(treeUri));
+                Uri created = DocumentsContract.createDocument(getContentResolver(), parentDoc, cleanMime, cleanName);
+                if (created == null) throw new IOException("could not create file in chosen folder");
+                copyUrlToUri(url, created, cleanName, false);
+            } catch (Exception e) {
+                runOnUiThread(() -> startSaveFile(url, cleanName, cleanMime));
+            }
+        }, "save-to-dir").start();
+    }
+
+    /** Lets the user choose where to save a downloaded video (SAF picker, or public Downloads on TV). */
+    private void startSaveFile(String url, String fileName, String mimeType) {
+        if (url == null || (!url.startsWith(NodeEngine.BASE_URL + "/") && !url.startsWith("http://127.0.0.1:"))) {
+            callJs("__cmSaveError", "invalid download address");
+            return;
+        }
+        String cleanName = (fileName != null && !fileName.trim().isEmpty()) ? fileName.trim() : "video.mp4";
+        String cleanMime = (mimeType != null && !mimeType.trim().isEmpty()) ? mimeType.trim() : "video/*";
+        pendingSaveUrl = url;
+        pendingSaveName = cleanName;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        // Use */* so Android's document picker never appends a duplicate extension to .mkv/.mp4 files.
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_TITLE, cleanName);
+        try {
+            startActivityForResult(intent, REQUEST_SAVE_FILE);
+        } catch (ActivityNotFoundException e) {
+            pendingSaveUrl = null;
+            pendingSaveName = null;
+            saveToPublicDownloads(url, cleanName, cleanMime);
+        }
+    }
+
+    private void saveToPublicDownloads(String url, String fileName, String mimeType) {
+        if (Build.VERSION.SDK_INT < 29) {
+            callJs("__cmSaveError", "no file picker available on this device");
+            return;
+        }
+        new Thread(() -> {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+            values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
+            values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/CineMoy");
+            values.put(MediaStore.Downloads.IS_PENDING, 1);
+            Uri dest = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (dest == null) {
+                callJs("__cmSaveError", "could not create file in Downloads");
+                return;
+            }
+            copyUrlToUri(url, dest, fileName, true);
+        }, "save-file-downloads").start();
+    }
+
+    private String queryDisplayName(Uri uri, String fallback) {
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                String n = c.getString(0);
+                if (n != null && !n.isEmpty()) return n;
+            }
+        } catch (Exception ignored) {
+        }
+        return fallback;
+    }
+
+    private void copyUrlToUri(String url, Uri dest, String fallbackName, boolean mediaStorePending) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(15_000);
+            conn.setReadTimeout(60_000);
+            if (conn.getResponseCode() != 200) throw new IOException("HTTP " + conn.getResponseCode());
+            long total = conn.getContentLengthLong();
+            try (InputStream in = conn.getInputStream();
+                 OutputStream out = getContentResolver().openOutputStream(dest, "w")) {
+                if (out == null) throw new IOException("cannot open destination");
+                byte[] buf = new byte[256 * 1024];
+                long done = 0;
+                int n, lastPct = -5;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    done += n;
+                    if (total > 0) {
+                        int pct = (int) (done * 100L / total);
+                        if (pct >= lastPct + 2 || pct == 100) {
+                            lastPct = pct;
+                            callJs("__cmSaveProgress", String.valueOf(pct));
+                        }
+                    }
+                }
+                out.flush();
+            }
+            if (mediaStorePending && Build.VERSION.SDK_INT >= 29) {
+                ContentValues doneVals = new ContentValues();
+                doneVals.put(MediaStore.Downloads.IS_PENDING, 0);
+                getContentResolver().update(dest, doneVals, null, null);
+            }
+            callJs("__cmSaveDone", queryDisplayName(dest, fallbackName));
+        } catch (Exception e) {
+            if (mediaStorePending) {
+                try { getContentResolver().delete(dest, null, null); } catch (Exception ignored) {}
+            }
+            callJs("__cmSaveError", e.getMessage() != null ? e.getMessage() : "save failed");
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     /** Downloads the update APK (GitHub release asset), then opens Android's installer. */
@@ -321,6 +530,34 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void addToTvHome(String itemJson) {
             TvChannels.addAndPromptAsync(MainActivity.this, itemJson);
+        }
+
+        /** Exports a completed offline download to a user-chosen location via Android SAF. */
+        @JavascriptInterface
+        public void saveFile(String url, String fileName, String mimeType) {
+            runOnUiThread(() -> startSaveFile(url, fileName, mimeType));
+        }
+
+        /** Saves directly into the user's chosen download folder (or opens Save As if none chosen). */
+        @JavascriptInterface
+        public void saveToDownloadDir(String url, String fileName, String mimeType) {
+            runOnUiThread(() -> saveToChosenDir(url, fileName, mimeType));
+        }
+
+        /** Opens Android's folder picker so the user can choose a persistent download folder. */
+        @JavascriptInterface
+        public void pickDownloadDir() {
+            runOnUiThread(MainActivity.this::pickDownloadDir);
+        }
+
+        @JavascriptInterface
+        public String getDownloadDirLabel() {
+            return getSharedPreferences("downloads", MODE_PRIVATE).getString("tree_label", "");
+        }
+
+        @JavascriptInterface
+        public void clearDownloadDir() {
+            getSharedPreferences("downloads", MODE_PRIVATE).edit().clear().apply();
         }
     }
 }

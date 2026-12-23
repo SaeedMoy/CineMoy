@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import * as addons from './addons.js';
@@ -21,15 +22,17 @@ const VERSION = (() => {
   catch { return '0.0.0'; }
 })();
 
-// Debrid links returned by Torrentio, keyed by an opaque id so ffmpeg is never
+// Direct/HLS/debrid links keyed by an opaque id so ffmpeg and the HLS proxy are never
 // pointed at arbitrary client-supplied URLs.
 const directLinks = new Map();
-const refFor = url => {
-  const id = crypto.createHash('sha1').update(url).digest('hex').slice(0, 16);
-  directLinks.set(id, url);
-  if (directLinks.size > 2000) directLinks.delete(directLinks.keys().next().value);
+const refFor = (url, headers = null) => {
+  const sig = headers ? `${url}|${JSON.stringify(headers)}` : url;
+  const id = crypto.createHash('sha1').update(sig).digest('hex').slice(0, 16);
+  directLinks.set(id, { url, headers });
+  if (directLinks.size > 4000) directLinks.delete(directLinks.keys().next().value);
   return id;
 };
+const resolveRefUrl = ref => directLinks.get(ref)?.url || '';
 
 const wrap = fn => (req, res) => Promise.resolve(fn(req, res)).catch(e => {
   console.error(req.path, e.message);
@@ -49,9 +52,9 @@ export function createApp(ctx) {
 
   const sourceUrl = q => {
     if (q.ref) {
-      const u = directLinks.get(q.ref);
-      if (!u) throw new Error('Unknown source');
-      return u;
+      const entry = directLinks.get(q.ref);
+      if (!entry?.url) throw new Error('Unknown source');
+      return entry.url;
     }
     if (!/^[a-f0-9]{40}$/i.test(q.hash || '')) throw new Error('Bad hash');
     const idx = q.idx === undefined || q.idx === '' ? 'auto' : Number(q.idx);
@@ -63,8 +66,21 @@ export function createApp(ctx) {
   app.get('/api/config', (req, res) => res.json({
     version: VERSION,
     ffmpeg: ffmpeg.available,
+    torrent: torrent.health(),
+    downloadDir: downloads.getDir(),
+    addons: addons.BUILTIN_ADDONS,
     defaults: { torrentio: addons.DEFAULT_TORRENTIO, subtitleAddons: subs.DEFAULT_SUB_ADDONS },
   }));
+
+  app.get('/api/health', (req, res) => {
+    const t = torrent.health();
+    res.status(t.ok ? 200 : 503).json({
+      ok: t.ok,
+      version: VERSION,
+      ffmpeg: ffmpeg.available,
+      torrent: t,
+    });
+  });
 
   app.get('/api/catalog', wrap(async (req, res) => {
     const { type, list, q, genre, skip, sort } = req.query;
@@ -75,10 +91,87 @@ export function createApp(ctx) {
     res.json(await addons.meta(req.params.type, req.params.id));
   }));
 
+  const attachStreamRefs = list => list.map(s => {
+    if (!s.url) return s;
+    const ref = refFor(s.url, s.proxyHeaders || null);
+    const needsProxy = !!(s.isHls || s.proxyHeaders);
+    return { ...s, ref, ...(needsProxy ? { proxyUrl: `/api/hls/${ref}` } : {}) };
+  });
+
   app.get('/api/streams/:type/:id', wrap(async (req, res) => {
-    const list = await addons.streams(req.params.type, req.params.id, req.query.addon);
-    res.json(list.map(s => (s.url ? { ...s, ref: refFor(s.url) } : s)));
+    const extra = String(req.query.extra || '').split(',').map(s => s.trim()).filter(Boolean);
+    const list = await addons.streams(req.params.type, req.params.id, req.query.addon, extra);
+    res.json(attachStreamRefs(list));
   }));
+
+  app.get('/api/sports/catalogs', (req, res) => res.json(addons.SPORTS_CATALOGS));
+
+  app.get('/api/addon/catalog', wrap(async (req, res) => {
+    const { addon, type, id, q, genre, skip } = req.query;
+    res.json(await addons.addonCatalog({ addon, type, id, q, genre, skip }));
+  }));
+
+  app.get('/api/addon/meta/:addon/:type/:id', wrap(async (req, res) => {
+    res.json(await addons.addonMeta(req.params.addon, req.params.type, req.params.id));
+  }));
+
+  app.get('/api/addon/streams/:addon/:type/:id', wrap(async (req, res) => {
+    const list = await addons.addonStreams(req.params.addon, req.params.type, req.params.id);
+    res.json(attachStreamRefs(list));
+  }));
+
+  // HLS & header-forwarding proxy for live sports / external Stremio stream addons.
+  const hlsProxy = wrap(async (req, res) => {
+    const entry = directLinks.get(req.params.ref);
+    if (!entry?.url) return res.status(404).json({ error: 'Unknown stream' });
+    const reqHeaders = { ...(entry.headers || {}) };
+    if (!reqHeaders['User-Agent'] && !reqHeaders['user-agent']) reqHeaders['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+    if (req.headers.range) reqHeaders.Range = req.headers.range;
+    const up = await fetch(entry.url, { headers: reqHeaders, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    if (!up.ok && up.status !== 206) return res.status(up.status).send(`Upstream HTTP ${up.status}`);
+    const ct = up.headers.get('content-type') || '';
+    const finalUrl = up.url || entry.url;
+    const isPlaylist = /mpegurl|m3u8/i.test(ct) || /\.m3u8(\?|$)/i.test(finalUrl);
+    if (isPlaylist) {
+      const text = await up.text();
+      if (text.trimStart().startsWith('#EXTM3U')) {
+        const rewrite = uri => {
+          try {
+            const abs = new URL(uri, finalUrl).href;
+            return `/api/hls/${refFor(abs, entry.headers || null)}`;
+          } catch { return uri; }
+        };
+        const out = text.split(/\r?\n/).map(line => {
+          const trimmed = line.trim();
+          if (!trimmed) return line;
+          if (trimmed.startsWith('#')) {
+            return line.replace(/URI="([^"]+)"/g, (_, u) => `URI="${rewrite(u)}"`);
+          }
+          return rewrite(trimmed);
+        }).join('\n');
+        res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        return res.send(out);
+      }
+      res.setHeader('Content-Type', ct || 'application/octet-stream');
+      return res.send(text);
+    }
+    res.status(up.status);
+    if (ct) res.setHeader('Content-Type', ct);
+    const cl = up.headers.get('content-length');
+    if (cl) res.setHeader('Content-Length', cl);
+    const cr = up.headers.get('content-range');
+    if (cr) res.setHeader('Content-Range', cr);
+    const ar = up.headers.get('accept-ranges');
+    if (ar) res.setHeader('Accept-Ranges', ar);
+    if (req.method === 'HEAD' || !up.body) return res.end();
+    const rs = Readable.fromWeb(up.body);
+    rs.pipe(res);
+    res.on('close', () => rs.destroy());
+    rs.on('error', () => { if (!res.writableEnded) res.end(); });
+  });
+  app.get('/api/hls/:ref', hlsProxy);
+  app.head('/api/hls/:ref', hlsProxy);
 
   // Direct (non-torrent) sources from the CCloud catalogue, listed beside the torrents.
   app.get('/api/ccloud/:type/:id', wrap(async (req, res) => {
@@ -130,13 +223,18 @@ export function createApp(ctx) {
 
   app.get('/stream/:hash/:idx', torrent.streamHandler);
   app.head('/stream/:hash/:idx', torrent.streamHandler);
+  app.post('/api/stream/:hash/stop', (req, res) => res.json({ ok: torrent.stopStream(req.params.hash) }));
 
   app.get('/api/downloads', (req, res) => res.json(downloads.list()));
+  app.get('/api/downloads/dir', (req, res) => res.json({ dir: downloads.getDir() }));
+  app.post('/api/downloads/dir', express.json({ limit: '16kb' }), wrap(async (req, res) => {
+    res.json({ dir: downloads.setDir(req.body?.dir || '') });
+  }));
   app.post('/api/downloads', express.json({ limit: '64kb' }), wrap(async (req, res) => {
-    res.json(downloads.start(req.body, ref => directLinks.get(ref)));
+    res.json(downloads.start(req.body, resolveRefUrl));
   }));
   app.post('/api/downloads/:id/pause', wrap(async (req, res) => res.json(downloads.pause(req.params.id))));
-  app.post('/api/downloads/:id/resume', wrap(async (req, res) => res.json(downloads.resume(req.params.id, ref => directLinks.get(ref)))));
+  app.post('/api/downloads/:id/resume', wrap(async (req, res) => res.json(downloads.resume(req.params.id, resolveRefUrl))));
   app.delete('/api/downloads/:id', (req, res) => res.json({ ok: downloads.remove(req.params.id) }));
   app.get('/api/downloads/:id/stream', (req, res) => downloads.streamLocal(req.params.id, req, res, false));
   app.head('/api/downloads/:id/stream', (req, res) => downloads.streamLocal(req.params.id, req, res, false));
@@ -144,6 +242,10 @@ export function createApp(ctx) {
 
   app.use(express.static(WEB_DIR)); // ETag revalidation, so app updates show up immediately
   return app;
+}
+
+export function shutdownServer() {
+  torrent.shutdown();
 }
 
 export function startServer({ port = options.port, host = options.host } = {}) {

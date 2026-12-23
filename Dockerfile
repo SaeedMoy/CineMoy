@@ -12,8 +12,10 @@ RUN if [ -n "$NPM_REGISTRY" ]; then npm config set registry "$NPM_REGISTRY"; fi;
     npm install --omit=dev --no-audit --no-fund
 COPY server ./server
 COPY web ./web
-ENV PORT=7070 HOST=0.0.0.0 CINEMOY_TORRENT_PORT=6881 CINEMOY_CACHE=/cache/torrents
-EXPOSE 7070 6881/tcp 6881/udp
+ENV PORT=7070 HOST=0.0.0.0 CINEMOY_TORRENT_PORT=6881 CINEMOY_DHT_PORT=6882 CINEMOY_UTP=0 CINEMOY_CACHE=/cache/torrents
+EXPOSE 7070 6881/tcp 6882/udp
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:${PORT}/api/health >/dev/null || exit 1
 # Linux: `docker run --network host` is best. Elsewhere (Docker Desktop on macOS/Windows) publish
-# the torrent port too, or peers can't connect in: see docker-compose.yml.
+# the torrent and DHT ports too, or peers can't connect in: see docker-compose.yml.
 CMD ["node", "server/index.js"]

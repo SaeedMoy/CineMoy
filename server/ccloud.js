@@ -110,13 +110,13 @@ function toStream(src) {
     .trim();
   const file = fileName(url);
   return {
-    name: 'CCloud',
+    name: 'Direct',
     provider: 'ccloud',
     kind: kindOf(label) || kindOf(file),
     quality: qualityOf(`${label} ${file}`),
     release: label || file,
     filename: file,
-    source: 'CCloud',
+    source: '',
     url,
   };
 }

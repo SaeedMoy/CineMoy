@@ -4,15 +4,42 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { options } from './options.js';
-import { getTorrent, pickFile, MIME } from './torrent.js';
+import { getTorrent, pickFile, MIME, retainDownload, releaseDownload } from './torrent.js';
 
-const DIR = options.downloadDir;
-const INDEX_FILE = path.join(DIR, 'downloads.json');
+const BASE_DIR = options.downloadDir;
+const INDEX_FILE = path.join(BASE_DIR, 'downloads.json');
+const SETTINGS_FILE = path.join(BASE_DIR, 'download-settings.json');
+let currentDir = BASE_DIR;
 
 const items = new Map(); // id -> metadata record
 const jobs = new Map();  // id -> { abort: () => void }
 
 const safeName = name => path.basename(String(name || 'video.mp4')).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 140) || 'video.mp4';
+
+function loadSettings() {
+  try {
+    if (!fs.existsSync(SETTINGS_FILE)) return;
+    const cfg = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    if (cfg?.dir && typeof cfg.dir === 'string' && cfg.dir.trim()) {
+      currentDir = path.resolve(cfg.dir.trim());
+    }
+  } catch { /* ignore */ }
+}
+
+export function getDir() {
+  return currentDir;
+}
+
+export function setDir(dirPath) {
+  const raw = String(dirPath || '').trim();
+  const next = raw ? path.resolve(raw) : BASE_DIR;
+  fs.mkdirSync(next, { recursive: true });
+  fs.accessSync(next, fs.constants.W_OK);
+  currentDir = next;
+  fs.mkdirSync(BASE_DIR, { recursive: true });
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ dir: currentDir }, null, 2));
+  return currentDir;
+}
 
 function loadIndex() {
   try {
@@ -30,7 +57,7 @@ function loadIndex() {
 
 function saveIndex() {
   try {
-    fs.mkdirSync(DIR, { recursive: true });
+    fs.mkdirSync(BASE_DIR, { recursive: true });
     const list = [...items.values()].map(({ ...r }) => r);
     fs.writeFileSync(INDEX_FILE, JSON.stringify(list, null, 2));
   } catch (e) {
@@ -38,6 +65,7 @@ function saveIndex() {
   }
 }
 
+loadSettings();
 loadIndex();
 
 export function list() {
@@ -50,13 +78,15 @@ export function get(id) {
 
 export function start(payload, resolveUrl) {
   const {
-    infoHash, fileIdx, season = 0, episode = 0, trackers = [], ref, url,
+    infoHash, fileIdx, season = 0, episode = 0, trackers = [], ref, url, dir = '',
     title = 'Untitled', subtitle = '', type = 'movie', imdbId = '', videoId = '',
     poster = '', background = '', year = '', rating = '', filename = '',
   } = payload || {};
 
   const directUrl = ref ? resolveUrl(ref) : url;
   if (!infoHash && !directUrl) throw new Error('Missing torrent infoHash or URL');
+
+  const targetDir = dir && String(dir).trim() ? path.resolve(String(dir).trim()) : currentDir;
 
   const keySeed = infoHash ? `${infoHash}:${fileIdx ?? 'auto'}:${season}:${episode}` : directUrl;
   const id = crypto.createHash('sha1').update(keySeed).digest('hex').slice(0, 12);
@@ -67,7 +97,7 @@ export function start(payload, resolveUrl) {
     return resume(id, resolveUrl);
   }
 
-  fs.mkdirSync(DIR, { recursive: true });
+  fs.mkdirSync(targetDir, { recursive: true });
   const rec = {
     id,
     title,
@@ -85,6 +115,7 @@ export function start(payload, resolveUrl) {
     fileIdx: fileIdx ?? null,
     trackers: Array.isArray(trackers) ? trackers.slice(0, 10) : [],
     directUrl: directUrl || '',
+    targetDir,
     fileName: safeName(filename || `${title}.mp4`),
     filePath: '',
     totalBytes: 0,
@@ -104,6 +135,7 @@ export function start(payload, resolveUrl) {
 async function runJob(rec) {
   if (jobs.has(rec.id)) return;
   let aborted = false;
+  let retainedHash = '';
   let activeTorrentFile = null;
   let rStream = null;
   let wStream = null;
@@ -115,6 +147,7 @@ async function runJob(rec) {
     if (rStream) { try { rStream.destroy(); } catch {} rStream = null; }
     if (wStream) { try { wStream.destroy(); } catch {} wStream = null; }
     if (activeTorrentFile) { try { activeTorrentFile.deselect(); } catch {} activeTorrentFile = null; }
+    if (retainedHash) { releaseDownload(retainedHash); retainedHash = ''; }
     jobs.delete(rec.id);
   };
   jobs.set(rec.id, { abort: cleanup });
@@ -128,12 +161,16 @@ async function runJob(rec) {
     if (rec.infoHash) {
       const t = await getTorrent(rec.infoHash, rec.trackers);
       if (aborted) return;
+      retainDownload(rec.infoHash);
+      retainedHash = rec.infoHash;
       const file = pickFile(t, rec.fileIdx === '' ? null : rec.fileIdx, rec.season, rec.episode);
       activeTorrentFile = file;
       file.select();
       rec.fileName = safeName(file.name);
       rec.totalBytes = file.length;
-      if (!rec.filePath) rec.filePath = path.join(DIR, `${rec.id}-${rec.fileName}`);
+      const outDir = rec.targetDir || currentDir;
+      fs.mkdirSync(outDir, { recursive: true });
+      if (!rec.filePath) rec.filePath = path.join(outDir, `${rec.id}-${rec.fileName}`);
 
       const existingBytes = fs.existsSync(rec.filePath) ? fs.statSync(rec.filePath).size : 0;
       if (existingBytes >= file.length && file.length > 0) {
@@ -151,7 +188,9 @@ async function runJob(rec) {
       rStream = file.createReadStream({ start: existingBytes, end: file.length - 1 });
       wStream = fs.createWriteStream(rec.filePath, { flags: existingBytes > 0 ? 'a' : 'w' });
     } else {
-      if (!rec.filePath) rec.filePath = path.join(DIR, `${rec.id}-${rec.fileName}`);
+      const outDir = rec.targetDir || currentDir;
+      fs.mkdirSync(outDir, { recursive: true });
+      if (!rec.filePath) rec.filePath = path.join(outDir, `${rec.id}-${rec.fileName}`);
       const existingBytes = fs.existsSync(rec.filePath) ? fs.statSync(rec.filePath).size : 0;
       const headers = existingBytes > 0 ? { Range: `bytes=${existingBytes}-` } : {};
       const res = await fetch(rec.directUrl, { headers, signal: ac.signal });

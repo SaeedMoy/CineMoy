@@ -13,6 +13,7 @@ const MAX_ACTIVE = LOW_MEM ? 1 : 2;          // torrents kept alive at once
 const MAX_CONNS = LOW_MEM ? 40 : options.isAndroid ? 55 : 100;
 const STORE_CACHE_SLOTS = LOW_MEM ? 2 : options.isAndroid ? 4 : 8; // WebTorrent defaults to 20 (up to ~320 MB RAM)
 const IDLE_MS = (LOW_MEM ? 3 : 5) * 60 * 1000; // drop torrents nobody has read from for this long
+const IDLE_UNREFERENCED_MS = 30 * 1000;        // drop stopped streams quickly so nothing downloads in the background
 
 const TRACKERS = [
   'udp://tracker.opentrackr.org:1337/announce',
@@ -39,33 +40,57 @@ const MAX_READ_AHEAD = (LOW_MEM ? 24 : 40) * 1024 * 1024;
 const MIN_CRITICAL_PIECES = 4;
 
 fs.rmSync(CACHE_DIR, { recursive: true, force: true });
-const { torrentPort, uploadLimit } = options;
+const { torrentPort, dhtPort, utp, uploadLimit } = options;
 const client = new WebTorrent({
   maxConns: MAX_CONNS,
   torrentPort,
-  dhtPort: torrentPort,
+  dhtPort,
+  utp,
   uploadLimit: uploadLimit >= 0 ? uploadLimit * 1024 : -1,
 });
-client.on('error', e => console.error('[torrent]', e.message));
+let clientError = null;
+client.on('error', e => {
+  console.error('[torrent]', e.message);
+  if (client.destroyed || /EADDRINUSE|EACCES|EPERM/i.test(e.message || '')) {
+    clientError = e.message || String(e);
+  }
+});
 
-const active = new Map(); // infoHash -> { torrent, lastUsed, ready: Promise }
+const active = new Map(); // infoHash -> { torrent, lastUsed, streams, downloads, ready: Promise }
 
 const VIDEO = /\.(mkv|mp4|m4v|avi|webm|mov|ts|wmv)$/i;
 
+export function health() {
+  const destroyed = !!client.destroyed;
+  return {
+    ok: !destroyed && !clientError,
+    destroyed,
+    error: clientError || (destroyed ? 'WebTorrent engine stopped' : null),
+    activeTorrents: active.size,
+    torrentPort: client.torrentPort,
+    dhtPort: client.dhtPort,
+    utp,
+  };
+}
+
 export function getTorrent(infoHash, extraTrackers = []) {
+  if (client.destroyed) {
+    return Promise.reject(new Error(`Torrent engine unavailable: ${clientError || 'client stopped'}`));
+  }
   infoHash = infoHash.toLowerCase();
   let rec = active.get(infoHash);
   if (rec) { rec.lastUsed = Date.now(); return rec.ready; }
 
-  // Evict least recently used torrents.
+  // Evict least recently used torrents (never evict an active offline download).
   while (active.size >= MAX_ACTIVE) {
-    const [oldest] = [...active.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed);
-    drop(oldest[0]);
+    const evictable = [...active.entries()].filter(([, r]) => !r.downloads).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    if (!evictable.length) break;
+    drop(evictable[0][0]);
   }
 
   const magnet = `magnet:?xt=urn:btih:${infoHash}` +
     [...new Set([...extraTrackers, ...TRACKERS])].map(t => `&tr=${encodeURIComponent(t)}`).join('');
-  rec = { lastUsed: Date.now() };
+  rec = { lastUsed: Date.now(), streams: 0, downloads: 0 };
   rec.ready = new Promise((resolve, reject) => {
     const t = client.add(magnet, {
       path: path.join(CACHE_DIR, infoHash),
@@ -84,6 +109,27 @@ export function getTorrent(infoHash, extraTrackers = []) {
   return rec.ready;
 }
 
+export function retainDownload(infoHash) {
+  const rec = active.get(String(infoHash || '').toLowerCase());
+  if (rec) { rec.downloads++; rec.lastUsed = Date.now(); }
+}
+
+export function releaseDownload(infoHash) {
+  const hash = String(infoHash || '').toLowerCase();
+  const rec = active.get(hash);
+  if (!rec) return;
+  rec.downloads = Math.max(0, rec.downloads - 1);
+  if (rec.downloads === 0 && rec.streams === 0) drop(hash);
+}
+
+export function stopStream(infoHash) {
+  const hash = String(infoHash || '').toLowerCase();
+  const rec = active.get(hash);
+  if (!rec || rec.downloads > 0) return false;
+  drop(hash);
+  return true;
+}
+
 function drop(infoHash) {
   const rec = active.get(infoHash);
   active.delete(infoHash);
@@ -91,8 +137,13 @@ function drop(infoHash) {
 }
 
 setInterval(() => {
-  for (const [h, rec] of active) if (Date.now() - rec.lastUsed > IDLE_MS) drop(h);
-}, 60000).unref();
+  const now = Date.now();
+  for (const [h, rec] of active) {
+    if (rec.downloads > 0) continue;
+    const limit = rec.streams === 0 ? IDLE_UNREFERENCED_MS : IDLE_MS;
+    if (now - rec.lastUsed > limit) drop(h);
+  }
+}, 15000).unref();
 
 // Low-disk guard (TV boxes often have ~8 GB free). Below the limit, stop downloading whole
 // files ahead of time; pieces the player is actually reading still download, so playback goes on.
@@ -136,10 +187,9 @@ export async function streamHandler(req, res) {
     const fileIdx = idx === 'auto' ? null : Number(idx);
     const file = pickFile(torrent, fileIdx, Number(req.query.s) || 0, Number(req.query.e) || 0);
     const constrained = LOW_MEM || lowDisk;
-    if (!constrained) {
-      file.select(); // download the whole file in the background (faster seeking)
-    } else if (file.length > 0) {
-      // Low-memory / low-disk: only prioritize container header/footer metadata, not the entire file.
+    if (file.length > 0) {
+      // Prioritize container header/footer metadata for fast startup & seeking without downloading
+      // the entire multi-GB file in the background when only streaming.
       const headEnd = Math.min(file._startPiece + 1, file._endPiece);
       const tailStart = Math.max(file._startPiece, file._endPiece - 1);
       torrent.select(file._startPiece, headEnd, 2);
@@ -164,6 +214,7 @@ export async function streamHandler(req, res) {
     if (req.method === 'HEAD') return res.end();
 
     const rec = active.get(torrent.infoHash);
+    if (rec) { rec.streams++; rec.lastUsed = Date.now(); }
     const stream = file.createReadStream({ start, end });
     const pieceLen = torrent.pieceLength;
     const lastPiece = Math.floor((file.offset + end) / pieceLen);
@@ -179,8 +230,9 @@ export async function streamHandler(req, res) {
       criticalFrom = piece;
       const ahead = dynamicAhead();
       torrent.critical(piece, Math.min(piece + ahead, lastPiece));
-      if (constrained && file.length > 0 && piece <= file._endPiece) {
-        const nextEnd = Math.min(file._endPiece, Math.max(piece, piece + ahead * 2));
+      if (file.length > 0 && piece <= file._endPiece) {
+        const winMult = constrained ? 2 : 3;
+        const nextEnd = Math.min(file._endPiece, Math.max(piece, piece + ahead * winMult));
         if (winStart !== -1 && (piece - 2 > winStart || nextEnd !== winEnd)) {
           torrent.deselect(winStart, winEnd);
         }
@@ -203,6 +255,10 @@ export async function streamHandler(req, res) {
       if (cleaned) return;
       cleaned = true;
       clearInterval(keepAlive);
+      if (rec) {
+        rec.streams = Math.max(0, rec.streams - 1);
+        rec.lastUsed = Date.now();
+      }
       if (winStart !== -1 && !torrent.destroyed) {
         try { torrent.deselect(winStart, winEnd); } catch {}
       }
@@ -212,14 +268,15 @@ export async function streamHandler(req, res) {
     req.on('aborted', done);
     stream.on('error', done);
   } catch (e) {
-    if (!res.headersSent) res.status(504).json({ error: e.message });
+    if (!res.headersSent) res.status(client.destroyed ? 503 : 504).json({ error: e.message });
   }
 }
 
 export function status(infoHash) {
+  const engineError = client.destroyed ? (clientError || 'Torrent engine stopped') : clientError;
   const rec = active.get(String(infoHash).toLowerCase());
   const t = rec?.torrent;
-  if (!t) return { state: 'idle' };
+  if (!t) return { state: 'idle', engineError };
   return {
     state: t.ready ? 'ready' : 'connecting',
     peers: t.numPeers,
@@ -229,6 +286,7 @@ export function status(infoHash) {
     name: t.name,
     lowDisk,
     lowMem: LOW_MEM,
+    engineError,
   };
 }
 

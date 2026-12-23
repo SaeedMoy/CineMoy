@@ -1,16 +1,32 @@
 // Optional FFmpeg "compatibility mode": browsers/TVs can't decode HEVC, AC3, DTS, etc.
 // When ffmpeg is installed we remux/transcode on the fly to fragmented MP4 (H.264 + AAC).
 import fs from 'node:fs';
+import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
-// Apps opened from the macOS Finder don't get the shell's PATH, so look in Homebrew's folders too.
+// GUI apps on macOS and Windows don't always inherit the shell's PATH (e.g. Homebrew, Winget, Scoop).
 const findTool = name => {
-  const dirs = process.platform === 'darwin' ? ['/opt/homebrew/bin', '/usr/local/bin'] : [];
-  return dirs.map(d => `${d}/${name}`).find(p => fs.existsSync(p)) || name;
+  const exe = process.platform === 'win32' ? `${name}.exe` : name;
+  if (spawnSync(exe, ['-version'], { windowsHide: true }).status === 0) return exe;
+  const dirs = process.platform === 'darwin'
+    ? ['/opt/homebrew/bin', '/usr/local/bin']
+    : process.platform === 'win32'
+      ? [
+          process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'),
+          process.env.USERPROFILE && path.join(process.env.USERPROFILE, 'scoop', 'shims'),
+          process.env.ProgramData && path.join(process.env.ProgramData, 'chocolatey', 'bin'),
+          process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'ffmpeg', 'bin'),
+          'C:\\ffmpeg\\bin',
+          'C:\\Program Files\\ffmpeg\\bin',
+          path.join(path.dirname(process.execPath), 'resources', 'ffmpeg'),
+        ].filter(Boolean)
+      : ['/usr/local/bin', '/usr/bin'];
+  return dirs.map(d => path.join(d, exe)).find(p => fs.existsSync(p)) || exe;
 };
 const FFMPEG = process.env.FFMPEG_PATH || findTool('ffmpeg');
 const FFPROBE = process.env.FFPROBE_PATH || findTool('ffprobe');
-export const available = spawnSync(FFMPEG, ['-version']).status === 0 && spawnSync(FFPROBE, ['-version']).status === 0;
+export const available = spawnSync(FFMPEG, ['-version'], { windowsHide: true }).status === 0
+  && spawnSync(FFPROBE, ['-version'], { windowsHide: true }).status === 0;
 
 const BROWSER_VIDEO = ['h264', 'vp8', 'vp9', 'av1'];
 const BROWSER_AUDIO = ['aac', 'mp3', 'opus', 'vorbis', 'flac'];
@@ -19,10 +35,11 @@ const probeCache = new Map();
 export function probe(inputUrl) {
   if (probeCache.has(inputUrl)) return probeCache.get(inputUrl);
   const p = new Promise((resolve, reject) => {
-    const proc = spawn(FFPROBE, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', inputUrl]);
+    const proc = spawn(FFPROBE, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', inputUrl], { windowsHide: true });
     let out = '';
     proc.stdout.on('data', d => (out += d));
     const timer = setTimeout(() => proc.kill('SIGKILL'), 90000);
+    proc.on('error', e => { clearTimeout(timer); reject(e); });
     proc.on('close', code => {
       clearTimeout(timer);
       if (code !== 0) return reject(new Error('ffprobe failed'));
@@ -63,9 +80,14 @@ export async function transcode(inputUrl, { start = 0, audio = 0 }, res) {
     '-sn', '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
     'pipe:1',
   ];
-  const proc = spawn(FFMPEG, args);
+  const proc = spawn(FFMPEG, args, { windowsHide: true });
   res.setHeader('Content-Type', 'video/mp4');
   proc.stdout.pipe(res);
   proc.stderr.on('data', d => console.error('[ffmpeg]', String(d).trim()));
+  proc.on('error', e => {
+    console.error('[ffmpeg]', e.message);
+    if (!res.headersSent) res.status(500).end();
+    else res.end();
+  });
   res.on('close', () => proc.kill('SIGKILL'));
 }

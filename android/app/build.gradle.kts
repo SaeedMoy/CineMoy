@@ -22,8 +22,8 @@ android {
         applicationId = "app.cinemoy"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.3.5"
+        versionCode = 8
+        versionName = "0.3.6"
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++17"
@@ -87,6 +87,7 @@ android {
 
 dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:$media3+1")
 }

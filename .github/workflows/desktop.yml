@@ -39,7 +39,20 @@ jobs:
       - name: Find release tag
         id: tag
         shell: bash
-        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          ver="$(node -p "require('./package.json').version")"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "tag=v$ver" >> "$GITHUB_OUTPUT"
+
+      - name: Add AppImage update metadata and .zsync
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsync
+          for img in dist/*.AppImage; do
+            bash scripts/repack-appimage.sh "$img" "${{ steps.tag.outputs.version }}" x86_64
+          done
 
       - name: Attach to the release
         uses: softprops/action-gh-release@v2
@@ -49,5 +62,6 @@ jobs:
             dist/*.dmg
             dist/*-mac-*.zip
             dist/*.AppImage
+            dist/*.AppImage.zsync
             dist/*.deb
           fail_on_unmatched_files: false
