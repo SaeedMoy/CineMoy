@@ -1,5 +1,7 @@
-// Stremio addon protocol clients: Cinemeta (catalog/meta), Torrentio & community stream/catalog/sports addons.
+// Stremio addon protocol clients: Cinemeta (with free open fallbacks) + Torrentio & community addons.
 const CINEMETA = 'https://v3-cinemeta.strem.io';
+const CINEMETA_CATALOGS = 'https://cinemeta-catalogs.strem.io';
+const CINEMETA_LIVE = 'https://cinemeta-live.strem.io';
 export const DEFAULT_TORRENTIO = 'https://torrentio.strem.fun/sort=qualityseeders|qualityfilter=cam,scr,unknown';
 
 export const BUILTIN_ADDONS = {
@@ -108,6 +110,31 @@ function mapMeta(m, fallbackType, addonKey = '') {
   };
 }
 
+async function imdbSuggestFallback(type, q) {
+  const clean = String(q || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  if (!clean) return [];
+  const first = /^[a-z0-9]/.test(clean) ? clean[0] : 'x';
+  const data = await getJson(`https://v2.sg.media-imdb.com/suggestion/${first}/${enc(clean)}.json`, 15 * 60 * 1000, 8000, 1);
+  const want = type === 'series' ? ['tvSeries', 'tvMiniSeries'] : ['movie', 'tvMovie'];
+  return (data.d || [])
+    .filter(x => x && /^tt\d+$/.test(x.id || '') && (!x.qid || want.includes(x.qid)))
+    .map(x => ({
+      id: x.id,
+      type,
+      name: x.l || '',
+      poster: x.i?.imageUrl || '',
+      posterShape: '',
+      background: x.i?.imageUrl || '',
+      logo: '',
+      year: x.y ? String(x.y) : '',
+      rating: '',
+      runtime: '',
+      genres: [],
+      description: x.s || '',
+      isLive: false,
+    }));
+}
+
 export async function catalog({ type = 'movie', list = 'top', q, genre, skip, sort }) {
   if (!['top', 'year', 'imdbRating'].includes(list)) list = 'top';
   if (list === 'year' && !genre) genre = String(new Date().getFullYear());
@@ -115,15 +142,56 @@ export async function catalog({ type = 'movie', list = 'top', q, genre, skip, so
   if (q) extras.push(`search=${enc(q)}`);
   if (genre) extras.push(`genre=${enc(genre)}`);
   if (skip) extras.push(`skip=${Number(skip) || 0}`);
-  const url = `${CINEMETA}/catalog/${type}/${list}${extras.length ? '/' + extras.join('&') : ''}.json`;
-  const { metas = [] } = await getJson(url);
-  const items = metas.map(m => mapMeta(m, type));
-  return sortCatalog(items, sort);
+  const tail = extras.length ? '/' + extras.join('&') : '';
+
+  const candidates = [
+    `${CINEMETA}/catalog/${type}/${list}${tail}.json`,
+    // Alternative Cinemeta catalog host (non-search lists)
+    ...(!q ? [`${CINEMETA_CATALOGS}/${list}/catalog/${type}/${list}${tail}.json`] : []),
+    // Independent open Stremio catalog (Balkanio) as cross-domain fallback
+    `${BUILTIN_ADDONS.balkanio}/catalog/${type}/${type === 'series' ? 'nf_series' : 'nf_movies_popular'}${tail}.json`,
+  ];
+
+  let lastErr = null;
+  for (let i = 0; i < candidates.length; i++) {
+    try {
+      const { metas = [] } = await getJson(candidates[i], 10 * 60 * 1000, i === 0 ? 10000 : 8000, i === 0 ? 2 : 1);
+      if (metas.length || (q && i === 0)) {
+        const items = metas.map(m => mapMeta(m, type));
+        if (items.length || !q) return sortCatalog(items, sort);
+      }
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (q) {
+    try {
+      const fallback = await imdbSuggestFallback(type, q);
+      if (fallback.length) return sortCatalog(fallback, sort);
+    } catch (e) {
+      lastErr = lastErr || e;
+    }
+  }
+  if (lastErr) throw lastErr;
+  return [];
 }
 
 export async function meta(type, id) {
-  const { meta: m } = await getJson(`${CINEMETA}/meta/${type}/${enc(id)}.json`, 6 * 3600 * 1000);
-  if (!m) throw new Error('Not found');
+  const candidates = [
+    `${CINEMETA}/meta/${type}/${enc(id)}.json`,
+    `${CINEMETA_LIVE}/meta/${type}/${enc(id)}.json`,
+    `${BUILTIN_ADDONS.threeEnvelopes}/meta/${type}/${enc(id)}.json`,
+  ];
+  let m = null, lastErr = null;
+  for (let i = 0; i < candidates.length; i++) {
+    try {
+      const res = await getJson(candidates[i], 6 * 3600 * 1000, i === 0 ? 10000 : 8000, i === 0 ? 2 : 1);
+      if (res?.meta) { m = res.meta; break; }
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (!m) throw lastErr || new Error('Not found');
   return {
     id: m.imdb_id || m.id, type, name: m.name, description: m.description,
     poster: m.poster, background: m.background, logo: m.logo,

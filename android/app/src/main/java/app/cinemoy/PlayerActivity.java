@@ -27,6 +27,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
@@ -227,10 +228,18 @@ public class PlayerActivity extends Activity {
             }
         }
 
-        MediaItem item = new MediaItem.Builder()
-                .setUri(req.optString("url"))
-                .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build())
-                .build();
+        String streamUrl = req.optString("url");
+        boolean isLive = req.optBoolean("isLive", false);
+        boolean isHls = req.optBoolean("isHls", false)
+                || streamUrl.toLowerCase(Locale.US).contains(".m3u8")
+                || streamUrl.contains("/api/hls/");
+        MediaItem.Builder itemBuilder = new MediaItem.Builder()
+                .setUri(streamUrl)
+                .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build());
+        if (isHls) {
+            itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8);
+        }
+        MediaItem item = itemBuilder.build();
         player.addListener(new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int state) {
@@ -246,7 +255,11 @@ public class PlayerActivity extends Activity {
                 showError(error);
             }
         });
-        player.setMediaItem(item, Math.max(0, req.optLong("startMs")));
+        if (isLive) {
+            player.setMediaItem(item);
+        } else {
+            player.setMediaItem(item, Math.max(0, req.optLong("startMs")));
+        }
         player.prepare();
         player.setPlayWhenReady(true);
         pollStatus();

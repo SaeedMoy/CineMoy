@@ -2243,6 +2243,8 @@ const player = (() => {
     // The native player draws these subtitles itself (so it can shift them for sync).
     window.CineMoyAndroid.play(JSON.stringify({
       url: abs(st.directUrl),
+      isHls: !!st.isHls,
+      isLive: !!stream.isLive,
       title: meta.name,
       subtitle: ep ? `S${ep.season} · E${ep.episode}${ep.title ? ' · ' + ep.title : ''}` : (stream.isLive ? T('Live stream') : String(meta.year || '')),
       startMs: stream.isLive ? 0 : Math.round((resumeAt || 0) * 1000),
@@ -2709,12 +2711,12 @@ const isNewer = (a, b) => {
 async function checkForUpdate(manual = false) {
   const platform = updatePlatform();
   if (!platform || !serverConfig.version) return;
-  if (!manual && Date.now() - store.get('updateChecked', 0) < 12 * 3600 * 1000) return;
-  store.set('updateChecked', Date.now());
+  if (!manual && Date.now() - store.get('updateChecked', 0) < 30 * 60 * 1000) return;
   try {
     const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
     if (!r.ok) throw new Error(r.status === 404 ? T('no release published yet') : `HTTP ${r.status}`);
     const rel = await r.json();
+    store.set('updateChecked', Date.now());
     const latest = String(rel.tag_name || '').replace(/^v/i, '');
     if (!isNewer(latest, serverConfig.version)) { if (manual) toast(T('You have the latest version ({version}).', { version: serverConfig.version })); return; }
     if (!manual && store.get('updateSkipped') === latest) return;

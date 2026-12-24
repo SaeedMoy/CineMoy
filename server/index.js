@@ -95,7 +95,8 @@ export function createApp(ctx) {
     if (!s.url) return s;
     const ref = refFor(s.url, s.proxyHeaders || null);
     const needsProxy = !!(s.isHls || s.proxyHeaders);
-    return { ...s, ref, ...(needsProxy ? { proxyUrl: `/api/hls/${ref}` } : {}) };
+    const suffix = s.isHls ? '/index.m3u8' : '';
+    return { ...s, ref, ...(needsProxy ? { proxyUrl: `/api/hls/${ref}${suffix}` } : {}) };
   });
 
   app.get('/api/streams/:type/:id', wrap(async (req, res) => {
@@ -138,7 +139,9 @@ export function createApp(ctx) {
         const rewrite = uri => {
           try {
             const abs = new URL(uri, finalUrl).href;
-            return `/api/hls/${refFor(abs, entry.headers || null)}`;
+            const extMatch = abs.split('?')[0].match(/\.(m3u8|ts|m4s|mp4|aac|key|vtt)$/i);
+            const suffix = extMatch ? `/part.${extMatch[1].toLowerCase()}` : '';
+            return `/api/hls/${refFor(abs, entry.headers || null)}${suffix}`;
           } catch { return uri; }
         };
         const out = text.split(/\r?\n/).map(line => {
@@ -170,8 +173,8 @@ export function createApp(ctx) {
     res.on('close', () => rs.destroy());
     rs.on('error', () => { if (!res.writableEnded) res.end(); });
   });
-  app.get('/api/hls/:ref', hlsProxy);
-  app.head('/api/hls/:ref', hlsProxy);
+  app.get(['/api/hls/:ref', '/api/hls/:ref/:name'], hlsProxy);
+  app.head(['/api/hls/:ref', '/api/hls/:ref/:name'], hlsProxy);
 
   // Direct (non-torrent) sources from the CCloud catalogue, listed beside the torrents.
   app.get('/api/ccloud/:type/:id', wrap(async (req, res) => {

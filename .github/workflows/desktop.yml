@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-14
             target: --mac dmg zip --arm64 --x64
           - os: ubuntu-22.04
             target: --linux AppImage deb --x64
@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y zsync
+          sudo apt-get install -y zsync desktop-file-utils squashfs-tools file
           for img in dist/*.AppImage; do
             bash scripts/repack-appimage.sh "$img" "${{ steps.tag.outputs.version }}" x86_64
           done

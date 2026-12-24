@@ -24,13 +24,13 @@ APPIMAGE_NAME="$(basename "$APPIMAGE_ABS")"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-export APPIMAGE_EXTRACT_AND_RUN=1
-export ARCH
-
 chmod +x "$APPIMAGE_ABS"
-(cd "$WORK" && "$APPIMAGE_ABS" --appimage-extract >/dev/null)
 
-DESKTOP_FILE="$(find "$WORK/squashfs-root" -maxdepth 1 -name '*.desktop' | head -n 1)"
+# Important: do NOT set APPIMAGE_EXTRACT_AND_RUN=1 here — --appimage-extract works without FUSE,
+# whereas APPIMAGE_EXTRACT_AND_RUN=1 would launch Electron headless instead of extracting.
+(cd "$WORK" && env -u APPIMAGE_EXTRACT_AND_RUN "$APPIMAGE_ABS" --appimage-extract >/dev/null)
+
+DESKTOP_FILE="$(find "$WORK/squashfs-root" -maxdepth 1 -name '*.desktop' -print -quit)"
 if [ -z "$DESKTOP_FILE" ]; then
   echo "No .desktop file found inside $APPIMAGE_NAME" >&2
   exit 1
@@ -66,7 +66,7 @@ echo "Repacking $APPIMAGE_NAME with update info: $UPDATE_INFO"
 
 (
   cd "$OUT_DIR"
-  "$APPIMAGETOOL" --no-appstream -u "$UPDATE_INFO" "$WORK/squashfs-root" "$APPIMAGE_NAME"
+  ARCH="$ARCH" APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream -u "$UPDATE_INFO" "$WORK/squashfs-root" "$APPIMAGE_NAME"
 )
 
 if [ ! -f "${APPIMAGE_ABS}.zsync" ]; then

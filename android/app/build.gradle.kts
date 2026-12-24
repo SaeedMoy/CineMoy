@@ -9,6 +9,9 @@ val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
+if (keystoreProps.isEmpty()) {
+    logger.warn("WARNING: android/keystore.properties not found — release APKs will be signed with the debug key and cannot upgrade installs signed with a different key.")
+}
 
 // Media3 and the Jellyfin FFmpeg decoder must be the exact same version.
 val media3 = "1.9.0"
