@@ -30,7 +30,15 @@ chmod +x "$APPIMAGE_ABS"
 # whereas APPIMAGE_EXTRACT_AND_RUN=1 would launch Electron headless instead of extracting.
 (cd "$WORK" && env -u APPIMAGE_EXTRACT_AND_RUN "$APPIMAGE_ABS" --appimage-extract >/dev/null)
 
-DESKTOP_FILE="$(find "$WORK/squashfs-root" -maxdepth 1 -name '*.desktop' -print -quit)"
+APPDIR="$WORK/CineMoy.AppDir"
+mv "$WORK/squashfs-root" "$APPDIR"
+# Normalize directory/file modes (electron-builder extracts directories with 0700/0775, which
+# appimagetool's validator rejects on every directory).
+find "$APPDIR" -type d -exec chmod 0755 {} +
+chmod -R a+rX,go-w "$APPDIR"
+chmod 0755 "$APPDIR/AppRun"
+
+DESKTOP_FILE="$(find "$APPDIR" -maxdepth 1 -name '*.desktop' -print -quit)"
 if [ -z "$DESKTOP_FILE" ]; then
   echo "No .desktop file found inside $APPIMAGE_NAME" >&2
   exit 1
@@ -66,7 +74,7 @@ echo "Repacking $APPIMAGE_NAME with update info: $UPDATE_INFO"
 
 (
   cd "$OUT_DIR"
-  ARCH="$ARCH" APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream -u "$UPDATE_INFO" "$WORK/squashfs-root" "$APPIMAGE_NAME"
+  ARCH="$ARCH" APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream -u "$UPDATE_INFO" "$APPDIR" "$APPIMAGE_NAME"
 )
 
 if [ ! -f "${APPIMAGE_ABS}.zsync" ]; then
